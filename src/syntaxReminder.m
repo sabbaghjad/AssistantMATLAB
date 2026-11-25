@@ -2,11 +2,12 @@ function lines=syntaxReminder(notion,operation)
 % Exemples de saisie et conventions des parcours disponibles.
 if strcmp(notion,'Fourier')
     if ismember(operation,{'Inverse','Comparer les spectres'})
-        v='w'; domain='w : pulsation en rad/s';
+        v='omega'; domain='omega : pulsation en rad/s';
     else
         v='t'; domain='t : temps en secondes';
     end
     lines={domain; ...
+        'Saisir omega pour ω et omega0 pour ω₀.'; ...
         ['rect(' v '-c,L)   rectangle']; ...
         ['trian(' v '-c,L)  triangle']; ...
         'c = centre, L = largeur totale'; ...
@@ -18,9 +19,11 @@ if strcmp(notion,'Fourier')
         ['delta(' v '-c)     Dirac en c']};
     switch operation
         case 'Directe'
-            lines=[lines; {'u(t-c)         échelon en c'; 'h(t)@x(t)      convolution'}];
+            lines=[lines; {'u(t-c)         échelon en c'; 'h(t)@x(t)      convolution'; ...
+                'diff(x(t),t,n) : dérivée d’ordre n'; ...
+                'diff(x(t),t,1); X(omega)=10/(4+1i*omega)'}];
         case 'Inverse'
-            lines=[lines; {'1/(a+1i*w)     a > 0'; '1i             unité imaginaire'}];
+            lines=[lines; {'1/(a+1i*omega) a > 0'; '1i             unité imaginaire'}];
         case 'Comparer les spectres'
             lines=[lines; {'abs(X)         module de X'; 'Séparer les expressions par ;'}];
         case {'Échantillonnage','Restitution','Énergie par Parseval'}

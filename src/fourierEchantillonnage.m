@@ -1,0 +1,143 @@
+function [rows,curves,answers,copyText]=fourierEchantillonnage(raw,operation)
+% sinc(v)=sin(v)/v. r désigne le rapport omega_e/omega_0.
+source=regexprep(char(raw),'\s+','');
+source=regexprep(source,'^x\(t\)=','');
+parts=split(string(source),';');
+replica=regexp(char(parts(1)),'^repliques\((.*),([^,]+)\)$','tokens','once');
+if ~isempty(replica), parts(1)=string(replica{1}); end
+triangle=regexp(char(parts(1)),'^(?:X\(w\)=)?(.+)\*trian\(w,([^,]+)\)$','tokens','once');
+m=regexp(char(parts(1)),'^(?<gain>(?:(?:[A-Za-z]\w*|\d+(?:\.\d+)?|\d+/\d+)\*)?)sinc\((?<scale>(?:(?:[A-Za-z]\w*|\d+(?:\.\d+)?|\d+/\d+)\*)?)t\)(?:\^2)?$','names','once','ignorecase');
+if (isempty(m) && isempty(triangle)) || numel(parts)>2
+    error('Saisir sinc(t) ou omega0*sinc(omega0*t)^2. Pour comparer, ajouter ; r=4,1,2.');
+end
+A=sym(1); B=sym(1);
+if ~isempty(m) && ~isempty(m.gain), A=str2sym(m.gain(1:end-1)); end
+if ~isempty(m) && ~isempty(m.scale), B=str2sym(m.scale(1:end-1)); end
+if isAlways(B<=0,'Unknown','false') || isAlways(A==0,'Unknown','false')
+    error('Le signal étudié doit avoir une échelle strictement positive et une amplitude non nulle.');
+end
+squared=endsWith(parts(1),'^2');
+if ~isempty(triangle)
+    B=simplify(str2sym(triangle{2})/4);
+    A=simplify(str2sym(triangle{1})*B/sym(pi));
+    squared=true;
+end
+if ~squared && ~strcmp(operation,'Énergie par Parseval')
+    error('Pour cette opération, saisir un sinus cardinal au carré.');
+end
+notation=@(value) strtrim(strrep(latex(value),'\omega _{0}','\omega_0'));
+b=notation(B);
+peak=notation(simplify(A*sym(pi)/B));
+symbol='E_x';
+width=@(factor) notation(factor*B);
+shape=['\Pi_{' width(2) '}'];
+if squared
+    shape=['\Lambda_{' width(4) '}'];
+end
+X=[peak '\,' shape '(\omega)'];
+rows=etapeCalcul('Sinc',{paireFourier('Sinc')}, ...
+    {['\omega_b=2B,\quad B=' b ',\quad A=' notation(A)]}, ...
+    {['\mathrm{sinc}(' b 't)\longleftrightarrow\frac{\pi}{' b '}\Pi_{' width(2) '}(\omega)']});
+if squared
+    rows=[rows etapeCalcul('Multiplication',{paireFourier('Multiplication')},{}, ...
+        {'p^2(t)\longleftrightarrow\frac{1}{2\pi}(P\circledast P)(\omega)'})];
+end
+rows{end+1}={'eq',['X(\omega)=' X]};
+answers={};
+copyText='';
+curves=struct('w',{},'y',{},'title',{});
+if strcmp(operation,'Énergie par Parseval')
+    if numel(parts)>1, error('Saisir uniquement le signal pour cette opération.'); end
+    rows(end+1:end+3)={{'title','Relation de Parseval'}, ...
+        {'eq',paireFourier('Relation de Parseval')}, ...
+        {'eq',[symbol '=\frac{1}{2\pi}\int_{-\infty}^{\infty}\left|' X '\right|^2\,d\omega<\infty']}};
+    answers={rows{end}{2}};
+    if squared, copyText=['X(w)=' char(simplify(A*sym(pi)/B)) '*trian(w,' char(4*B) ')']; end
+    return
+end
+rows(end+1:end+8)={{'title','Train d’impulsion'},{'eq',paireFourier('Train d’impulsion')}, ...
+    {'eq','x_e(t)=x(t)\sum_k\delta(t-kT_e)'}, ...
+    {'eq','T_e=\frac{1}{F_e},\quad\omega_e=\frac{2\pi}{T_e}'}, ...
+    {'eq','\sum_{k=-\infty}^{\infty}\delta(t-kT_e)\ \longleftrightarrow\ \frac{2\pi}{T_e}\sum_{k=-\infty}^{\infty}\delta(\omega-k\omega_e)'}, ...
+    {'title','Multiplication'},{'eq',paireFourier('Multiplication')},{'eq','X_e(\omega)=\frac{1}{T_e}\sum_{k=-\infty}^{\infty}X(\omega-k\omega_e)'}};
+sampled=['\frac{' peak '}{T_e}\sum_{k=-\infty}^{\infty}' shape '\left(\omega-k\frac{2\pi}{T_e}\right)'];
+rows{end+1}={'eq',['X_e(\omega)=' sampled]};
+if strcmp(operation,'Échantillonnage') && numel(parts)==1 && isempty(replica)
+    answers={rows{end}{2}};
+    copyText=['repliques(' char(simplify(A*sym(pi)/B)) '*trian(w,' char(4*B) '),we)'];
+    return
+end
+if strcmp(operation,'Restitution'), ratios=[4 2]; else, ratios=[4 1 2]; end
+if ~isempty(replica)
+    rate=regexprep(replica{2},'(\d)(wo|w0|omega0)\>','$1*$2');
+    rate=str2sym(rate);
+    rate=subs(rate,[sym('wo') sym('w0') sym('omega0')],[B B B]);
+    relative=simplify(rate/B);
+    if ~isempty(symvar(relative))
+        error('Remplacer we par une valeur comme 4*wo ou 4wo dans le spectre copié.');
+    end
+    ratios=double(relative);
+elseif numel(parts)==2
+    match=regexp(char(parts(2)),'^r=([0-9.,]+)$','tokens','once');
+    if isempty(match), error('Ajouter les rapports sous la forme ; r=4,1,2.'); end
+    ratios=str2double(split(string(match{1}),','))';
+end
+if any(~isfinite(ratios) | ratios<=0) || ~isreal(ratios) || numel(ratios)>4
+    error('Saisir de un à quatre rapports positifs et finis.');
+end
+reconstruct=strcmp(operation,'Restitution');
+if reconstruct
+    rows(end+1:end+2)={{'title','3. Garder la bande du filtre'}, ...
+        {'eq','X_r(\omega)=X_e(\omega)H(\omega)=X_e(\omega)\Pi_{\omega_e}(\omega)'}};
+else
+    rows(end+1:end+2)={{'title','3. Tracer les copies et leur somme'}, ...
+        {'eq',['\omega_k=k\omega_e,\quad |\omega-\omega_k|\leq ' width(2)]}};
+end
+for ratio=ratios
+    n=num2str(ratio,'%.12g');
+    rows{end+1}={'title',['Rapport ' n]};
+    samplingRate=notation(sym(ratio)*B);
+    rows{end+1}={'eq',['\omega_e=' samplingRate ',\quad\omega_k=k\left(' samplingRate '\right)']};
+    if ratio>=4
+        comment='Les triangles se touchent ou sont séparés.';
+        if reconstruct, comment=[comment ' Le filtre isole le triangle central.']; end
+    else
+        comment='Les copies se recouvrent. Le repliement modifie le spectre et empêche de retrouver le signal original.';
+    end
+    rows{end+1}={'text',comment};
+    if reconstruct
+        if ratio>=4
+            rows{end+1}={'eq',['X_r(\omega)=\frac{' peak '}{T_e}' shape '(\omega)']};
+            rows{end+1}={'eq',['x_r(t)=\frac{1}{T_e}\,' notation(A) '\operatorname{sinc}^{2}(' b 't)']};
+            rows{end+1}={'text','Le signal d’origine est restitué à un facteur 1/Te près.'};
+        elseif ismember(ratio,[1 2])
+            height=latex(simplify((2*A*sym(pi)/B)/sym(ratio)));
+            cutoff=notation(sym(ratio)*B/2);
+            rows{end+1}={'text','Dans la bande du filtre, la somme des copies est constante. On obtient une porte. La paire porte–sinc donne le signal restitué.'};
+            rows{end+1}={'eq',['X_r(\omega)=\frac{' height '}{T_e}\Pi_{\omega_e}(\omega)']};
+            rows{end+1}={'eq',['x_r(t)=\frac{' notation(A) '}{T_e}\operatorname{sinc}\left(' cutoff 't\right)']};
+        else
+            rows{end+1}={'eq','x_r(t)=\frac{1}{2\pi}\int_{-\frac{\omega_e}{2}}^{\frac{\omega_e}{2}}X_e(\omega)e^{j\omega t}\,d\omega'};
+        end
+        idx=find(cellfun(@(row) strcmp(row{1},'eq') && startsWith(row{2},'x_r(t)='),rows),1,'last');
+        answers{end+1}=[rows{idx}{2} ',\qquad \omega_e=' samplingRate]; %#ok<AGROW>
+    elseif ismember(ratio,[1 2])
+        height=latex(simplify((2*A*sym(pi)/B)/sym(ratio)));
+        rows{end+1}={'eq',['X_e(\omega)=\frac{' height '}{T_e}']};
+    end
+    w=linspace(-3,3,1801)*ratio;
+    if reconstruct, w=sort(unique([w -ratio/2 ratio/2])); end
+    phase=mod(w,ratio); distances=[phase; ratio-phase];
+    count=max(0,1+floor((2-distances)/ratio));
+    values=sum(count.*(1-distances/2)-ratio/4.*count.*(count-1),1);
+    label=['X_e, rapport ' n];
+    if reconstruct
+        values(abs(w)>ratio/2)=0;
+        label=['X_r, rapport ' n];
+    end
+    curves(end+1)=struct('w',w,'y',values,'title',label); %#ok<AGROW>
+end
+if ~reconstruct
+    rows{end+1}={'text','Voir les courbes dans l’onglet Spectre de Fourier. Les axes sont normalisés par ω0 et par la hauteur d’une copie.'};
+end
+end

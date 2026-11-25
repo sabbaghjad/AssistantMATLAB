@@ -1,0 +1,1255 @@
+function figureUI = Version2
+% ASSISTANTTRANSFORMEES - Prototype 0.3 (ELE-265)
+% Entrer une equation, ajouter UNIQUEMENT les infos donnees dans l'enonce,
+% puis afficher une demarche utilisant les paires des tables du cours.
+%
+% Lancement : AssistantMATLAB
+% Prerequis : Symbolic Math Toolbox; Signal Processing Toolbox (residuez).
+% Pas d'IA, pas d'Internet, pas d'integrales pour les demarches.
+%
+% PERIMETRE : exponentielles et sinusoides simples en direct;
+% fractions rationnelles a poles simples en inverse (Z/Laplace).
+% Attention : les transformees de Laplace et Z sont BILATERALES ici.
+
+    figureUI = uifigure('Name','AssistantMATLAB — ELE-265', ...
+        'Position',[75 65 1370 820], 'Color',[0.96 0.97 0.99]);
+    main = uigridlayout(figureUI,[2 2]);
+    main.ColumnWidth = {365,'1x'};
+    main.RowHeight = {58,'1x'};
+    main.Padding = [14 14 14 14];
+    main.ColumnSpacing = 12;
+    titleLabel = uilabel(main,'Text','ASSISTANT DE TRANSFORMEES  |  ELE-265', ...
+        'FontWeight','bold','FontSize',21,'FontColor',[0.12 0.22 0.42]);
+    titleLabel.Layout.Row=1;
+    titleLabel.Layout.Column=2;
+    toggle=uibutton(main,'Text','Replier la saisie','ButtonPushedFcn',@toggleInput);
+    toggle.Layout.Row=1; toggle.Layout.Column=1;
+
+    inputPanel = uipanel(main,'Title','1. Ce que l''enonce te donne', ...
+        'BackgroundColor','white');
+    inputPanel.Layout.Row=2;
+    inputPanel.Layout.Column=1;
+    resultPanel = uipanel(main,'Title','2. Demarche et resultat', ...
+        'BackgroundColor','white');
+    resultPanel.Layout.Row=2;
+    resultPanel.Layout.Column=2;
+
+    left = uigridlayout(inputPanel,[12 1]);
+    left.RowHeight={24,36,24,36,24,40,36,37,0,42,32,'1x'};
+    left.Padding=[15 15 15 15];
+    left.Scrollable='on';
+    left.RowSpacing=6;
+    uilabel(left,'Text','Notion','FontWeight','bold');
+    modeBox = uidropdown(left,'Items',{'Fourier','Laplace','Z'}, ...
+        'Value','Fourier','ValueChangedFcn',@updateHints);
+    uilabel(left,'Text','Opération','FontWeight','bold');
+    operationBox = uidropdown(left,'Items',{'Directe','Inverse'}, ...
+        'Value','Directe','ValueChangedFcn',@updateHints);
+    equationHeader=uigridlayout(left,[1 2], ...
+        'ColumnWidth',{'1x','fit'},'Padding',[0 0 0 0]);
+    uilabel(equationHeader,'Text','Équation du problème','FontWeight','bold');
+    equationEditorButton=uibutton(equationHeader,'Text','Éditeur d’équation', ...
+        'Tag','visualEquationButton','Visible','off','ButtonPushedFcn',@openEquationEditor);
+    equationBox = uieditfield(left,'text','Tag','equationSignal');
+    lastDrawn='';
+    taskKey={};
+    suggestion='';
+    sketch=uibutton(left,'Text','Dessiner une fenêtre','ButtonPushedFcn',@drawWindow);
+    drawBox=uicheckbox(left,'Text','Tracer un graphique quand c''est possible', ...
+        'Value',true);
+    formGrid=uigridlayout(left,[2 2],'Visible','off');
+    formGrid.Padding=[0 0 0 0];
+    formNames={'Directe I','Directe II','Cascade','Parallèle'};
+    formBoxes=gobjects(1,numel(formNames));
+    for k=1:numel(formNames)
+        formBoxes(k)=uicheckbox(formGrid,'Text',formNames{k},'Value',k>1);
+    end
+    runButton=uibutton(left,'push','Text','RESOUDRE', ...
+        'FontSize',16,'FontWeight','bold','ButtonPushedFcn',@solve);
+    foot=uilabel(left,'Text','Ex. ; T=11; nb=3; n=-1,0,1 ou ; param=a=4; trace=b=2', ...
+        'FontSize',11,'FontColor',[0.38 0.44 0.53]);
+    foot.WordWrap='on';
+    syntaxPanel=uipanel(left,'Title','Aide-mémoire de saisie');
+    syntaxGrid=uigridlayout(syntaxPanel,[1 1]);
+    syntaxGrid.Padding=[5 5 5 5];
+    syntaxHelp=uitextarea(syntaxGrid,'Editable','off','FontName','Consolas','FontSize',12);
+
+    results=uigridlayout(resultPanel,[1 1]);
+    results.Padding=[3 3 3 3];
+    tabs=uitabgroup(results);
+    answerTab=uitab(tabs,'Title','Réponse');
+    answerGrid=uigridlayout(answerTab,[3 1]);
+    answerGrid.RowHeight={36,0,'fit'}; answerGrid.Scrollable='on';
+    answerGrid.Padding=[20 24 20 24];
+    copyButton=uibutton(answerGrid,'Text','Copier pour la saisie','Enable','off','ButtonPushedFcn',@copyAnswer);
+    copyBranch=uidropdown(answerGrid,'Items',{'Équation'},'Visible','off', ...
+        'Tooltip','Choisir la RdC de l’équation à copier');
+    zReplies={};
+    copyText='';
+    solvedInput='';
+    answer=uilabel(answerGrid,'Text','Saisir un signal puis résoudre.','WordWrap','on','FontSize',24, ...
+        'HorizontalAlignment','left','VerticalAlignment','top');
+    textTab=uitab(tabs,'Title','Démarche');
+    graphTab=uitab(tabs,'Title','Signal temporel');
+    rocTab=uitab(tabs,'Title','Poles et ROC');
+    blocksTab=[];
+    textGrid=uigridlayout(textTab,[1 1]);
+    textGrid.RowHeight={'fit'};
+    textGrid.ColumnWidth={'1x'};
+    textGrid.Scrollable='on';
+    textGrid.Padding=[17 17 17 17];
+    textGrid.RowSpacing=8;
+    graphGrid=uigridlayout(graphTab,[2 1]);
+    graphGrid.RowHeight={0,'1x'};
+    zControls=uigridlayout(graphGrid,[1 2]);
+    zControls.Padding=[0 0 0 0];
+    branchBox=uidropdown(zControls,'Items',{'RdC'},'ValueChangedFcn',@refreshZ);
+    componentBox=uidropdown(zControls,'Items',{'Partie réelle','Partie imaginaire','Module','Phase (rad)'},'ValueChangedFcn',@refreshZ);
+    zPlot=[];
+    graphAx=uiaxes(graphGrid);
+    rocGrid=uigridlayout(rocTab,[1 1]);
+    rocAx=uiaxes(rocGrid);
+    title(graphAx,'Graphique facultatif');
+    title(rocAx,'Poles / region de convergence');
+
+    spectraTab=uitab(tabs,'Title','Spectre de Fourier');
+    spectrumGrid=uigridlayout(spectraTab,[2 2]);
+    axesSpec=gobjects(1,4);
+    for idx=1:4, axesSpec(idx)=uiaxes(spectrumGrid); end
+    updateHints([],[]);
+    writeRows({{'title','Bienvenue'}, ...
+        {'text','1) Choisis Fourier, Laplace ou Z et directe ou inverse.'}, ...
+        {'text','2) Entre seulement l''equation. Séparer les données par un point-virgule.'}, ...
+        {'text','3) Clique sur RESOUDRE. Si une hypothese est indispensable, le programme l''indique.'}});
+
+    % --------------------------------------------------------------
+    % INTERFACE : AJOUT ET SUPPRESSION D'INFORMATIONS FACULTATIVES
+    % --------------------------------------------------------------
+    function updateHints(~,~)
+        if strcmp(modeBox.Value,'Fourier')
+            operationBox.Items={'Directe','Inverse','Densité spectrale d’énergie', ...
+                'Énergie par Parseval','Échantillonnage','Comparer les spectres','Restitution'};
+        elseif strcmp(modeBox.Value,'Z')
+            operationBox.Items={'Directe','Inverse','Fonction de transfert','Réalisation de filtre','Équation aux différences'};
+        else
+            operationBox.Items={'Directe','Inverse'};
+        end
+        equationEditorButton.Visible=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Inverse');
+        currentTask={modeBox.Value,operationBox.Value};
+        if isequal(currentTask,taskKey), return; end
+        taskKey=currentTask;
+        if ~isempty(blocksTab), delete(blocksTab); blocksTab=[]; end
+        filterTask=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Réalisation de filtre');
+        formGrid.Visible=filterTask; drawBox.Visible=~filterTask;
+        left.RowHeight{9}=0; left.RowHeight{8}=37;
+        if filterTask, left.RowHeight{9}=58; left.RowHeight{8}=0; end
+        zPlot=[];
+        zReplies={}; copyBranch.Visible='off'; answerGrid.RowHeight{2}=0;
+        copyButton.Enable='off';
+        if strcmp(modeBox.Value,'Z')
+            graphTab.Title='Signal discret'; rocTab.Title='Pôles-zéros et ROC';
+            graphGrid.RowHeight={32,'1x'};
+        else
+            graphTab.Title='Signal temporel'; rocTab.Title='Poles et ROC';
+            graphGrid.RowHeight={0,'1x'};
+        end
+        if strcmp(modeBox.Value,'Fourier')
+            if strcmp(operationBox.Value,'Directe')
+                suggestion='25*exp(-5*t)*u(t)';
+            else
+                suggestion='1/(5+1i*omega)';
+            end
+        elseif strcmp(modeBox.Value,'Laplace')
+            if strcmp(operationBox.Value,'Directe')
+                suggestion='25*exp(-5*t)*u(t)';
+            else
+                suggestion='3*s/(s^2-s-2); support=causal';
+            end
+        else
+            if strcmp(operationBox.Value,'Directe')
+                suggestion='(0.5)^n*u[n]';
+            elseif strcmp(operationBox.Value,'Fonction de transfert')
+                suggestion='Y(z)=1/(1-z^(-1)/2); X(z)=1';
+            elseif filterTask
+                suggestion='H(z)=1/(1-0.49*q^2)';
+            elseif strcmp(operationBox.Value,'Équation aux différences')
+                suggestion='y[n]+6*y[n-1]+8*y[n-2]=8*delta[n]; y[-1]=5; y[-2]=2';
+            else
+                suggestion='(2-z^(-1))/(1-z^(-1)-0.75*z^(-2)); support=causal';
+            end
+        end
+        active=strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe');
+        inverseFourier=strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Inverse');
+        sketch.Visible=~inverseFourier && ~filterTask;
+        sketch.Enable=active;
+        if inverseFourier || filterTask
+            left.RowHeight{7}=0;
+        else
+            left.RowHeight{7}=36;
+        end
+        if active
+            suggestion='-rect(t+3.5,3)+trian(t-1,4)';
+        end
+        if strcmp(operationBox.Value,'Densité spectrale d’énergie')
+            suggestion='A*exp(-a*t)*(u(t)-u(t-1))';
+        end
+        newTask=ismember(operationBox.Value,{'Énergie par Parseval','Échantillonnage','Comparer les spectres','Restitution'});
+        if newTask
+            switch operationBox.Value
+                case 'Énergie par Parseval', suggestion='sinc(t)';
+                case 'Échantillonnage', suggestion='omega0*sinc(omega0*t)^2';
+                case 'Comparer les spectres', suggestion='X(w)=sin(w); Y(w)=cos(w); Z(w)=exp(-w^2)';
+                case 'Restitution', suggestion='omega0*sinc(omega0*t)^2; r=4,2';
+            end
+        end
+        equationBox.Value=suggestion;
+        syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value);
+        lastDrawn='';
+    end
+
+    function toggleInput(~,~)
+        if strcmp(inputPanel.Visible,'on')
+            inputPanel.Visible='off'; resultPanel.Layout.Column=[1 2];
+            main.ColumnWidth={170,'1x'}; toggle.Text='Afficher la saisie';
+        else
+            main.ColumnWidth={365,'1x'}; resultPanel.Layout.Column=2;
+            inputPanel.Visible='on'; toggle.Text='Replier la saisie';
+        end
+    end
+
+
+    function openEquationEditor(~,~)
+        editeurEquation(figureUI,@insertEquation);
+    end
+
+    function insertEquation(expression)
+        current=char(equationBox.Value);
+        separator=find(current==';',1);
+        if isempty(separator), separator=numel(current)+1; end
+        assignment=find(current(1:separator-1)=='=',1);
+        if isempty(assignment), assignment=0; end
+        equationBox.Value=[current(1:assignment) expression current(separator:end)];
+    end
+
+    function drawWindow(~,~)
+        editeurSignal(figureUI,equationBox.Value,@setSignal,@solve);
+    end
+
+    function setSignal(expression)
+        equationBox.Value=expression; lastDrawn=expression;
+    end
+
+    % --------------------------------------------------------------
+    % DEMARCHE : AFFICHAGE LATEX (PAS DE TERMINAL)
+    % --------------------------------------------------------------
+    function writeRows(rows)
+        answerGrid.RowHeight{3}='fit'; answer.FontSize=24;
+        delete(textGrid.Children);
+        copyButton.Enable='on';
+        number=0;
+        for k=1:numel(rows)
+            if strcmp(rows{k}{1},'title') && numel(rows)>1 && ~strcmp(rows{k}{2},'Resolution impossible avec les donnees actuelles')
+                number=number+1;
+                title=regexprep(rows{k}{2},'^(?:Etape \d+\s*-\s*|\d+\.\s*)','');
+                rows{k}{2}=sprintf('Étape %d · %s',number,title);
+            end
+            if strcmp(rows{k}{1},'eq')
+                rows{k}{2}=notationCours(rows{k}{2});
+            end
+        end
+        answer.Interpreter='none'; answer.Text=rows{end}{2};
+        for rr=numel(rows):-1:1
+            if strcmp(rows{rr}{1},'eq') && (~isempty(regexp(rows{rr}{2},'^(X|Y|S_x)','once')) || ...
+                    startsWith(rows{rr}{2},{'P_D(\omega)=','x[n]=','x(t)='}))
+                answer.Interpreter='latex'; answer.Text=['$' rows{rr}{2} '$']; break
+            elseif startsWith(rows{rr}{2},'X(ω) =')
+                answer.Text=rows{rr}{2}; break
+            end
+        end
+        if isempty(rows), rows={{'text','Aucun resultat.'}}; end
+        heights=cell(1,numel(rows));
+        for ii=1:numel(rows)
+            kind=rows{ii}{1}; txt=char(rows{ii}{2});
+            switch kind
+                case 'title'
+                    heights{ii}=37;
+                    c=uilabel(textGrid,'Text',txt,'FontSize',16, ...
+                        'FontWeight','bold','FontColor',[0.14 0.23 0.42], ...
+                        'WordWrap','on');
+                case 'eq'
+                    [heights{ii},fontSize]=equationSize(txt);
+                    c=uilabel(textGrid,'Text',['$' txt '$'], ...
+                        'Interpreter','latex','FontSize',fontSize, ...
+                        'FontColor',[0.10 0.16 0.29]);
+                otherwise
+                    heights{ii}=max(60,24*ceil(strlength(txt)/55));
+                    c=uilabel(textGrid,'Text',txt,'FontSize',13, ...
+                        'WordWrap','on','FontColor',[0.25 0.31 0.39]);
+            end
+            c.Layout.Row=ii;
+            c.Layout.Column=1;
+        end
+        textGrid.RowHeight=heights;
+    end
+    function R=add(R,kind,txt)
+        R{end+1}={kind,txt};
+    end
+    function solve(~,~)
+        zPlot=[];
+        zReplies={}; copyBranch.Visible='off'; answerGrid.RowHeight{2}=0;
+        solvedInput=equationBox.Value;
+        copyText=''; copyButton.Enable='off'; copyButton.Text='Copier pour la saisie';
+        configureSpectrum(4);
+        cla(graphAx); xlim(graphAx,'auto'); cla(rocAx);
+        for ax=axesSpec, cla(ax); end
+        try
+            [raw,info]=optionsEnonce(equationBox.Value);
+            if strcmp(modeBox.Value,'Z')
+                if strcmp(operationBox.Value,'Équation aux différences')
+                    S=equationDifferencesZ(equationBox.Value);
+                    if drawBox.Value
+                        zPlot=S;
+                        if ~isempty(info.plotValues)
+                            try
+                                plotInput=strjoin([{equationBox.Value} strcat('param=',info.plotValues)],';');
+                                zPlot=equationDifferencesZ(plotInput);
+                            catch err
+                                S.rows{end+1}={'text',['Paramètres de tracé : ' err.message]};
+                            end
+                        end
+                        branchBox.Items={'n ≥ 0'}; branchBox.Value='n ≥ 0';
+                        refreshZ([],[]);
+                    end
+                    writeRows(S.rows); showAnswer(S.answers);
+                    copyText=S.copy; copyButton.Text='Copier la réponse';
+                    tabs.SelectedTab=answerTab; return
+                end
+                if strcmp(operationBox.Value,'Réalisation de filtre')
+                    solveFilterZ();
+                    return
+                end
+                if strcmp(operationBox.Value,'Fonction de transfert')
+                    solveTransferZ(equationBox.Value);
+                    return
+                end
+                S=transformeeZ(equationBox.Value,operationBox.Value);
+                if drawBox.Value
+                    zPlot=S;
+                    if ~isempty(info.plotValues)
+                        plotInput=strjoin([{equationBox.Value} strcat('param=',info.plotValues)],';');
+                        try
+                            zPlot=transformeeZ(plotInput,operationBox.Value);
+                        catch err
+                            S.rows{end+1}={'text',['Paramètres de tracé : ' err.message]};
+                        end
+                    end
+                    labels=arrayfun(@(b) plainROC(b.label),zPlot.branches,'UniformOutput',false);
+                    branchBox.Items=labels; branchBox.Value=labels{1};
+                    refreshZ([],[]);
+                end
+                writeRows(S.rows); showAnswer(S.answers); copyText=S.copy;
+                copyButton.Text='Copier la réponse';
+                zReplies=S.copies;
+                if numel(zReplies)>1
+                    copyBranch.Items=arrayfun(@(b) ['Copier la branche · ' plainROC(b.label)],S.branches,'UniformOutput',false);
+                    copyBranch.ItemsData=1:numel(zReplies); copyBranch.Value=1;
+                    copyBranch.Visible='on'; answerGrid.RowHeight{2}=32;
+                end
+                copyButton.Enable=~isempty(copyText);
+                tabs.SelectedTab=answerTab; return
+            end
+            if contains(raw,'@')
+                raw=regexprep(raw,';\s*X\(w\)\s*=\s*','; X(omega)=');
+                pairAt=strfind(raw,'; X(omega)=');
+                if ~isempty(pairAt)
+                    idx=pairAt(end);
+                    raw=[raw(1:idx-1) regexprep(raw(idx:end),'\<w\>','omega')];
+                end
+            end
+            info.drawn=strcmp(raw,lastDrawn);
+            if isempty(raw)
+                error('Entre d''abord l''equation fournie dans l''enonce.');
+            end
+            if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Inverse')
+                [rows,formula,~,copyText]=fourierInverse(raw,info.parameters);
+                if drawBox.Value
+                    try
+                        [~,~,data]=fourierInverse(raw,[info.parameters info.plotValues],true);
+                        if data.canPlot
+                            plotInverseFourier(data);
+                        else
+                            rows=add(rows,'text','Indiquer les valeurs numériques de tracé avec ; trace=a=2.');
+                        end
+                    catch err
+                        rows=add(rows,'text',['Graphiques · ' err.message]);
+                    end
+                end
+                writeRows(rows); showAnswer({formula}); tabs.SelectedTab=answerTab;
+                return
+            end
+            periodic=~isempty(regexp(raw,';\s*T\s*=','once'));
+            if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && contains(raw,'*sinc(')
+                temporal=raw;
+                product=regexprep(raw,'\s+','');
+                product=regexprep(product,'^[xy]\(t\)=','');
+                cosine=regexp(product,'^\((.+)\)\*(cos\(.+\))$','tokens','once');
+                if isempty(cosine)
+                    cosine=regexp(product,'^(cos\(.+\))\*\((.+)\)$','tokens','once');
+                    if ~isempty(cosine), cosine=fliplr(cosine); end
+                end
+                if ~isempty(cosine), temporal=cosine{1}; end
+                baseSpectrum=fourierCardinalDirect(temporal);
+                if ~isempty(baseSpectrum)
+                    if isempty(cosine)
+                        X=expressionSpectrale(baseSpectrum,sym('omega','real'),info.parameters);
+                        formula=['X(\omega)=' latex(X)];
+                        rows=etapeCalcul('Paires inversées par linéarité', ...
+                            {paireFourier('Sinc'),paireFourier('Triangle'),paireFourier('Dualité'),paireFourier('Modulation')}, ...
+                            {},{formula});
+                        copyText=['X(w)=' baseSpectrum];
+                        writeRows(rows); showAnswer({formula});
+                        tabs.SelectedTab=answerTab; return
+                    end
+                    raw=['x(t)*' cosine{2} '; X(w)=' baseSpectrum];
+                end
+            end
+            legacyPair=~isempty(regexp(raw,';\s*X\(omega\)\s*=\s*[^;]+$','once')) && ...
+                isempty(regexp(raw,'(?:rect|trian)\s*\(','once'));
+            modulated=strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && ~legacyPair && ...
+                (~isempty(regexp(raw,'(^\s*[Xx]\((?:t|w|omega)\)|\<w\>).*\\?\*\s*cos\(','once')) || ...
+                ~isempty(regexp(raw,'^\s*cos\([^;]+\)\s*;','once')));
+            if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && ~periodic && ~modulated && ~contains(raw,'@') && ...
+                    (~isempty(regexp(raw,';\s*a\s*=|pente\(','once')) || ...
+                     (~isempty(regexp(raw,'(?:rect|trian|delta)\(','once')) && contains(raw,'u(')) || ...
+                     ~isempty(regexp(raw,'^\s*[+-]?(?:[\d.]+\*)?u\(t[+\-\d.]*\)\s*$','once')) || info.drawn)
+                [R,answers,data]=fourierSignalDessine(raw);
+                writeRows(R); showAnswer(answers); tabs.SelectedTab=answerTab;
+                copyText=data.copyText;
+                copyButton.Enable='on';
+                if drawBox.Value
+                    plot(graphAx,data.time(1,:),data.time(2,:));
+                    title(graphAx,'Signal temporel');
+                    xlabel(graphAx,'t (s)'); ylabel(graphAx,'Amplitude'); grid(graphAx,'on');
+                    if ~isempty(data.impulses)
+                        hold(graphAx,'on'); stem(graphAx,data.impulses(:,1),data.impulses(:,2),'filled'); hold(graphAx,'off');
+                    end
+                    plotSpectrum(data.w,data.X);
+                end
+                return
+            end
+            if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && contains(raw,'@') && ~legacyPair
+                [R,formula]=fourierConvolution(raw,info.parameters);
+                writeRows(R); showAnswer({formula}); tabs.SelectedTab=answerTab; return
+            end
+            if modulated || (periodic && strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe'))
+                if modulated
+                    [R,answers,data,copyText]=fourierModulation(raw,info.parameters);
+                else
+                    [R,answers,data]=fourierPeriodisation(raw);
+                end
+                writeRows(R);
+                showAnswer(answers);
+                tabs.SelectedTab=answerTab;
+                if drawBox.Value && ~isempty(data.time)
+                    plot(graphAx,data.time(1,:),data.time(2:end,:)); grid(graphAx,'on');
+                    if size(data.time,1)==3, legend(graphAx,{'Partie réelle','Partie imaginaire'}); end
+                    title(graphAx,'Signal temporel sur la fenêtre demandée'); xlabel(graphAx,'t (s)');
+                end
+                if drawBox.Value && ~isempty(data.spectrum)
+                    configureSpectrum(1);
+                    if data.discrete
+                        stem(axesSpec(1),data.spectrum(1,:),data.spectrum(2,:));
+                        ylabel(axesSpec(1),'Module des poids des raies');
+                    else
+                        plot(axesSpec(1),data.spectrum(1,:),data.spectrum(2,:));
+                        ylabel(axesSpec(1),'Module du spectre');
+                    end
+                    xlabel(axesSpec(1),'ω (rad/s)'); grid(axesSpec(1),'on');
+                end
+                return
+            end
+            if ismember(operationBox.Value,{'Énergie par Parseval','Échantillonnage','Comparer les spectres','Restitution'})
+                if strcmp(operationBox.Value,'Comparer les spectres')
+                    [R,curves]=comparerSpectres(raw);
+                    answers={};
+                    configureSpectrum(numel(curves));
+                else
+                    [R,curves,answers,copyText]=fourierEchantillonnage(raw,operationBox.Value);
+                end
+                copyButton.Enable='on';
+                writeRows(R);
+                if ~isempty(answers)
+                    showAnswer(answers);
+                end
+                tabs.SelectedTab=answerTab;
+                if drawBox.Value
+                    for k=1:numel(curves)
+                        plot(axesSpec(k),curves(k).w,curves(k).y,'LineWidth',1.5);
+                        title(axesSpec(k),curves(k).title,'Interpreter','none');
+                        if isfield(curves,'xLabel')
+                            xlabel(axesSpec(k),curves(k).xLabel); ylabel(axesSpec(k),curves(k).yLabel);
+                        else
+                            xlabel(axesSpec(k),'ω / ω₀'); ylabel(axesSpec(k),'Spectre / hauteur d’une copie');
+                        end
+                        grid(axesSpec(k),'on');
+                    end
+                    if ~isempty(curves) && strcmp(operationBox.Value,'Comparer les spectres')
+                        tabs.SelectedTab=spectraTab;
+                    end
+                end
+                if isempty(answers)
+                    answer.Interpreter='none';
+                    answer.Text='Les courbes comparées sont dans l’onglet Spectre de Fourier.';
+                end
+                return
+            end
+            if strcmp(operationBox.Value,'Densité spectrale d’énergie')
+                [R,curve]=densiteSpectrale(raw,info.parameters);
+                if drawBox.Value
+                    try
+                        if ~isempty(info.plotValues), [~,curve]=densiteSpectrale(raw,[info.parameters info.plotValues]); end
+                        if isempty(curve), R=add(R,'text','Pour tracer la densité, donner une valeur de tracé à chaque paramètre libre.');
+                        else, plot(axesSpec(1),curve(1,:),curve(2,:)); title(axesSpec(1),'Densité spectrale d’énergie'); xlabel(axesSpec(1),'ω (rad/s)'); ylabel(axesSpec(1),'P_D(ω)'); end
+                    catch err, R=add(R,'text',err.message); end
+                end
+                writeRows(R); tabs.SelectedTab=answerTab; return
+            end
+            if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && ...
+                    ~isempty(regexpi(raw,'rect|trian|sinc|(?:u|echelon)\([^)]*\)\s*-\s*(?:u|echelon)\(','once'))
+                solveWindows(raw,info);
+                tabs.SelectedTab=answerTab;
+                return;
+            end
+            if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && isempty(info.support) && ...
+                    ~isempty(regexpi(raw,'exp\s*\(|(?:delta|dirac|δ)\s*\(|;','once'))
+                showProperties(raw,info); tabs.SelectedTab=answerTab; return
+            end
+            [E,t,n,s,z,w]=parseExpression(raw,info);
+            if strcmp(operationBox.Value,'Directe')
+                R=solveDirect(E,info,t,n,s,z,w);
+            else
+                R=solveInverse(E,info,s,z);
+            end
+            writeRows(R);
+            tabs.SelectedTab=textTab;
+        catch ME
+            writeRows({{'title','Resolution impossible avec les donnees actuelles'}, ...
+                {'text',ME.message}, ...
+                {'text','Ajoute seulement les informations presentes dans l''enonce. Aucune ROC ni hypothese n''est devinee.'}});
+            tabs.SelectedTab=textTab;
+        end
+    end
+    function copyAnswer(~,~)
+        if numel(zReplies)>1, copyText=zReplies{copyBranch.Value}; end
+        if isempty(copyText), clipboard('copy',solvedInput); else, clipboard('copy',copyText); end
+        copyButton.Text='Copié';
+    end
+    function showAnswer(answers)
+        answer.Interpreter='latex';
+        answer.Text=cellfun(@(eq) ['$' notationCours(eq) '$'],answers,'UniformOutput',false);
+        [heights,fonts]=cellfun(@equationSize,answers);
+        answer.FontSize=min(fonts);
+        answerGrid.RowHeight{3}=sum(heights);
+    end
+
+    function [height,fontSize]=equationSize(txt)
+        % Les fractions imbriquées et les tableaux dépassent une ligne standard.
+        depth=0; tallest=0; fractions=[];
+        for i=1:numel(txt)
+            if startsWith(txt(i:end),'\frac'), fractions(end+1)=depth; end %#ok<AGROW>
+            if txt(i)=='{', depth=depth+1; end
+            if txt(i)=='}'
+                depth=depth-1;
+                tallest=max(tallest,numel(fractions));
+                if i<numel(txt) && txt(i+1)=='{', continue; end
+                fractions(fractions>=depth)=[];
+            end
+        end
+        visible=regexprep(txt,'\\[a-zA-Z]+|[{}]','');
+        fontSize=max(12,min(20,floor(1600/max(1,numel(visible)))));
+        height=64+38*tallest+30*count(txt,'\\');
+    end
+
+    function refreshZ(~,~)
+        if isempty(zPlot), return; end
+        idx=find(strcmp(branchBox.Items,branchBox.Value),1);
+        tracerZ(graphAx,rocAx,zPlot,idx,componentBox.Value);
+    end
+
+    function solveTransferZ(input)
+        [raw,info]=optionsEnonce(input);
+        expressions=regexp(raw,'(?:^|;)\s*([XY])\(z\)\s*=\s*([^;]+)','tokens');
+        assert(numel(expressions)==2 && ~strcmp(expressions{1}{1},expressions{2}{1}), ...
+            'Fournir Y(z) et X(z), par exemple Y(z)=1/(1-q/2); X(z)=1.');
+        signal=struct;
+        for k=1:2
+            tokens=expressions{k};
+            signal.(tokens{1})=str2sym(regexprep(tokens{2},'\<q\>','(1/z)'));
+        end
+        for k=1:numel(info.parameters)
+            kv=split(string(info.parameters{k}),'=');
+            assert(numel(kv)==2 && isvarname(kv(1)),'Paramètre invalide.');
+            signal.X=subs(signal.X,sym(kv(1)),str2sym(kv(2)));
+            signal.Y=subs(signal.Y,sym(kv(1)),str2sym(kv(2)));
+        end
+        assert(~isAlways(signal.X==0,'Unknown','false'),'X(z) doit être non identiquement nulle.');
+        H=simplifyFraction(signal.Y/signal.X);
+        formula=['H(z)=' latex(H)];
+        writeRows({{'text','Système LTI au repos initial. La relation Y(z)=H(z)X(z) donne le quotient.'}, ...
+            {'eq',['H(z)=\frac{Y(z)}{X(z)}=\frac{' latex(signal.Y) '}{' latex(signal.X) '}']}, {'eq',formula}});
+        showAnswer({formula}); tabs.SelectedTab=answerTab;
+        copyText=['H(z)=' char(H)]; copyButton.Text='Copier la réponse'; copyButton.Enable='on';
+    end
+
+    function solveFilterZ()
+        if ~isempty(blocksTab), delete(blocksTab); blocksTab=[]; end
+        selected=formNames([formBoxes.Value]);
+        assert(~isempty(selected),'Cocher au moins une forme de réalisation.');
+        [H,forms]=realisationFiltreZ(equationBox.Value,selected);
+        formula=['H(z)=' latex(H)];
+        rows={{'text','Réalisation causale au repos initial.'},{'eq','q=z^{-1}'}};
+        blocksTab=uitab(tabs,'Title','Schémas en blocs');
+        blockLayout=uigridlayout(blocksTab,[1 1]);
+        blockTabs=uitabgroup(blockLayout);
+        for i=1:numel(forms)
+            form=forms(i);
+            rows{end+1}={'title',form.nom};
+            rows{end+1}={'eq',form.formule};
+            rows=[rows cellfun(@(t){'eq',t},form.detail,'UniformOutput',false)]; %#ok<AGROW>
+            tab=uitab(blockTabs,'Title',form.nom);
+            tracerRealisationZ(tab,form);
+        end
+        rows{end+1}={'eq',formula};
+        writeRows(rows); showAnswer({formula}); tabs.SelectedTab=blocksTab;
+        copyText=['H(z)=' char(H)]; copyButton.Text='Copier la réponse';
+    end
+
+    function label=plainROC(label)
+        label=strrep(strrep(label,'\infty','∞'),'\forall\,z','tout z');
+        label=regexprep(label,'\\frac\{([^{}]+)\}\{([^{}]+)\}','$1/$2');
+        label=strrep(strrep(label,'\left',''),'\right','');
+    end
+
+    function configureSpectrum(count)
+        if numel(axesSpec)==count, return; end
+        delete(axesSpec);
+        columns=min(2,count);
+        spectrumGrid.ColumnWidth=repmat({'1x'},1,columns);
+        spectrumGrid.RowHeight=repmat({240},1,ceil(count/columns));
+        if count<=4, spectrumGrid.RowHeight(:)={'1x'}; end
+        spectrumGrid.Scrollable=count>4;
+        axesSpec=gobjects(1,count);
+        for k=1:count, axesSpec(k)=uiaxes(spectrumGrid); end
+    end
+    function showProperties(raw,info)
+        [x,X,steps,conditions,lines]=fourierProprietes(raw,info.parameters);
+        copyText=['X(w)=' char(subs(X,sym('omega','real'),sym('w')))];
+        if contains(raw,';'), lhs='y'; else, lhs='x'; end
+        R=steps;
+        for k=1:numel(conditions), R=add(R,'eq',conditions{k}); end
+        R=add(R,'title','Résultat');
+        formula=[upper(lhs) '(\omega)=' latex(simplify(X))];
+        R=add(R,'eq',formula);
+        if drawBox.Value
+            try
+                [xp,F,~,~,impulses]=fourierProprietes(raw,[info.parameters info.plotValues]);
+                t=sym('t','real'); omega=sym('omega','real');
+                span=[-8 8];
+                if ~isempty(info.plotRange)
+                    span=str2double(split(info.plotRange,','));
+                    if numel(span)~=2 || any(~isfinite(span)) || span(2)<=span(1)
+                        error('Saisir deux bornes temporelles croissantes, séparées par une virgule.');
+                    end
+                elseif ~isempty(impulses)
+                    edge=max(1,max(abs(double(impulses(:,1))))); span=[-edge edge]*1.25;
+                end
+                if ~isempty(setdiff(symvar(xp),t)) || ~isempty(setdiff(symvar(F),omega))
+                    error('Ajouter des valeurs de tracé pour les paramètres libres.');
+                end
+                ts=linspace(span(1),span(2),2401); ws=linspace(-20,20,2401);
+                if ~isempty(impulses)
+                    stem(graphAx,double(impulses(:,1)),double(impulses(:,2)));
+                    ylabel(graphAx,'Poids des impulsions');
+                else
+                    nodes=findSymType(xp,'dirac');
+                    smooth=xp;
+                    for node=reshape(nodes,1,[]), smooth=subs(smooth,node,0); end
+                    fn=matlabFunction(smooth,'Vars',t);
+                    plot(graphAx,ts,fn(ts)+zeros(size(ts)));
+                    ylabel(graphAx,[lhs '(t)']);
+                    if ~isempty(nodes)
+                        R=add(R,'text','Le tracé temporel montre la partie régulière. Les Dirac et leurs dérivées figurent dans la formule.');
+                    end
+                end
+                xlabel(graphAx,'t (s)'); xlim(graphAx,span); grid(graphAx,'on');
+                fn=matlabFunction(F,'Vars',omega); values=fn(ws)+zeros(size(ws));
+                plotSpectrum(ws,values);
+            catch err
+                R=add(R,'text',['Graphiques : ' err.message]);
+            end
+        end
+        writeRows(R);
+    end
+
+    function plotSpectrum(w,X)
+        phase=angle(X); phase(abs(X)<=max(abs(X))*1e-10)=NaN;
+        data={abs(X),phase,real(X),imag(X)};
+        labels={'Module','Phase (rad)','Partie réelle','Partie imaginaire'};
+        for k=1:4
+            plot(axesSpec(k),w,data{k}); title(axesSpec(k),labels{k});
+            xlabel(axesSpec(k),'ω (rad/s)'); grid(axesSpec(k),'on');
+        end
+    end
+
+    function plotInverseFourier(data)
+        plot(graphAx,data.t,real(data.x),'DisplayName','Partie réelle');
+        hold(graphAx,'on');
+        if any(imag(data.x)~=0)
+            plot(graphAx,data.t,imag(data.x),'DisplayName','Partie imaginaire');
+            legend(graphAx,'show');
+        end
+        for impulse=data.temporalImpulses.'
+            stem(graphAx,real(impulse(1)),real(impulse(2)),'DisplayName','Poids réel');
+            if imag(impulse(2))~=0
+                stem(graphAx,real(impulse(1)),imag(impulse(2)),'DisplayName','Poids imaginaire');
+                legend(graphAx,'show');
+            end
+        end
+        hold(graphAx,'off'); grid(graphAx,'on');
+        xlabel(graphAx,'t (s)'); title(graphAx,'Signal reconstruit');
+        plotSpectrum(data.w,data.X);
+        if ~isempty(data.spectralImpulses)
+            freqs=real(data.spectralImpulses(:,1));
+            weights=data.spectralImpulses(:,2);
+            values={abs(weights),angle(weights),real(weights),imag(weights)};
+            for idx=1:numel(axesSpec)
+                hold(axesSpec(idx),'on');
+                stem(axesSpec(idx),freqs,values{idx},'filled');
+                hold(axesSpec(idx),'off');
+            end
+        end
+    end
+
+    function solveWindows(raw,info)
+        if ~isempty(info.support), error('La fenêtre définit déjà le support. Saisir une fenêtre par intervalle.'); end
+        sol=fourierFenetres(raw,info.parameters);
+        copyText=['X(w)=' strrep(char(spectreFenetres(sol)), 'omega','w')];
+        pieces=arrayfun(@(term) latexFenetre(struct('terms',term)),sol.terms,'UniformOutput',false);
+        R=demarcheFormes(sol.terms,pieces,'X');
+        if drawBox.Value
+            try
+                preview=fourierFenetres(raw,[info.parameters info.plotValues]);
+                terms=preview.terms; widths=double([terms.width]); centers=double([terms.center]);
+                cardinal=strcmp({terms.shape},'sinc');
+                durations=widths; durations(cardinal)=12*pi./widths(cardinal);
+                span=[min(centers-durations/2),max(centers+durations/2)];
+                span=span+[-1 1]*diff(span)/8;
+                if ~isempty(info.plotRange)
+                    span=str2double(split(info.plotRange,','));
+                    if numel(span)~=2 || any(~isfinite(span)) || span(2)<=span(1)
+                        error('Intervalle temporel attendu : début,fin en secondes.');
+                    end
+                end
+                t=linspace(span(1),span(2),2401);
+                bound=max([abs(double([terms.freq]))+8*pi./durations, 1.5*widths(cardinal)]);
+                w=linspace(-bound,bound,2401); [x,X]=fourierCourbes(terms,t,w);
+                plot(graphAx,t,x); xlabel(graphAx,'t (s)'); ylabel(graphAx,'x(t)'); grid(graphAx,'on');
+                phase=angle(X); phase(abs(X)<=max(abs(X))*1e-10)=NaN;
+                data={abs(X),phase,real(X),imag(X)}; labels={'Module','Phase (rad)','Partie réelle','Partie imaginaire'};
+                for k=1:4
+                    plot(axesSpec(k),w,data{k}); title(axesSpec(k),labels{k});
+                    xlabel(axesSpec(k),'ω (rad/s)'); grid(axesSpec(k),'on');
+                end
+            catch err
+                symbols=symvar([sol.terms.width sol.terms.amp sol.terms.center sol.terms.freq]);
+                if ~isempty(symbols) && isempty(info.plotValues)
+                    message=['Pour tracer, ajouter une valeur de tracé pour ' strjoin(arrayfun(@char,symbols,'UniformOutput',false),', ') '.'];
+                else, message=err.message; end
+                R=add(R,'text',['Graphique : ' message]);
+            end
+        end
+        writeRows(R);
+    end
+    function [E,t,n,s,z,w]=parseExpression(raw,info)
+        t=sym('t','real'); n=sym('n','integer');
+        s=sym('s'); z=sym('z'); w=sym('omega','real');
+        if contains(raw,'=')
+            p=split(string(raw),'=');
+            % Autorise un prefixe x(t)=, X(z)=, etc.
+            if numel(p)==2 && (contains(p(1),'x(') || contains(p(1),'X(') || contains(p(1),'x['))
+                raw=char(p(2));
+            end
+        end
+        raw=regexprep(raw,'(?<![A-Za-z0-9_])u\[([^\]]+)\]','heaviside($1)');
+        raw=regexprep(raw,'(?<![A-Za-z0-9_])u\(','heaviside(');
+        raw=strrep(raw,'δ','dirac');
+        E=str2sym(raw);
+        for jj=1:numel(info.parameters)
+            parts=split(string(info.parameters{jj}),'=');
+            if numel(parts)~=2
+                error('Parametre connu : utilise par exemple a=5.');
+            end
+            name=strtrim(char(parts(1)));
+            if isempty(regexp(name,'^[A-Za-z][A-Za-z0-9_]*$','once'))
+                error('Nom de parametre invalide. Exemple : a=5.');
+            end
+            E=subs(E,sym(name),str2sym(char(parts(2))));
+        end
+        E=simplify(E);
+    end
+
+    % --------------------------------------------------------------
+    % DIRECTE : IDENTIFICATION DES PAIRES (PAS D'INTEGRALES)
+    % --------------------------------------------------------------
+    function R=solveDirect(E,info,t,n,s,z,w)
+        mode=modeBox.Value;
+        if strcmp(mode,'Z')
+            v=n; lhs='x[n]'; out='X(z)';
+            if has(E,t), error('Pour la transformee en Z, utilise n comme variable de la suite.');end
+        else
+            v=t; lhs='x(t)';
+            if has(E,n), error('Pour Fourier/Laplace, utilise t comme variable du signal.');end
+            if strcmp(mode,'Fourier'), out='X(\omega)';
+            else, out='X(s)';end
+        end
+        R={};
+        support=normalizeSupport(info.support,v,E);
+        [y,~]=removeStep(E,v,support);
+        if contains(char(y),'heaviside(')
+            error('Le signal comporte plusieurs echelons/decalages : cette decomposition sera ajoutee ensuite.');
+        end
+        if strcmp(mode,'Z')
+            [ok,C,a]=detectGeometric(y,n);
+            if ~ok, error('Forme Z non reconnue par le prototype : pour commencer, utiliser C*a^n avec un support causal/anticausal.'); end
+            if isempty(support)
+                error(['La suite C*a^n sur tous les entiers n''a pas de ROC bilaterale. ', ...
+                    'Si l''enonce donne u[n] ou un support, indique-le.']);
+            end
+            if strcmp(support,'n>=0')
+                X=simplify(C/(1-a/z));
+                roc=['|z|>|' char(a) '|'];
+                reference='a^n u[n]\longleftrightarrow\frac{1}{1-az^{-1}}';
+
+            elseif strcmp(support,'n<=-1')
+                X=simplify(-C/(1-a/z));
+                roc=['|z|<|' char(a) '|'];
+                reference='-a^n u[-n-1]\longleftrightarrow\frac{1}{1-az^{-1}}';
+
+            else
+                error('Pour cet exemple Z, le support doit etre n>=0 ou n<=-1.');
+            end
+            R=etapeCalcul('Suite géométrique',{reference},{['C=' latex(C) ',\quad a=' latex(a)]}, ...
+                {[out '=' latex(X)],roc});
+            if drawBox.Value, drawDirectSignal(E,info,n);end
+            return;
+        end
+
+        [ok,C,c]=detectExponential(y,t);
+        if ok
+            if isempty(support)
+                error(['Une exponentielle C*exp(c*t) sur tout R n''a pas, en general, ', ...
+                    'de transformee de Fourier/Laplace bilaterale convergente. ', ...
+                    'Indique u(t) ou le support uniquement si l''enonce le precise.']);
+            end
+            if ~ismember(support,{'t>=0','t<=0'})
+                error('Support actuellement reconnu : t>=0 ou t<=0.');
+            end
+            if strcmp(mode,'Fourier')
+                if strcmp(support,'t>=0')
+                    X=simplify(C/(-c+1i*w));
+                    cond='Re(c)<0';
+                else
+                    X=simplify(C/(c-1i*w));
+                    cond='Re(c)>0';
+                end
+                convergenceCheck(c,cond);
+            else
+                if strcmp(support,'t>=0')
+                    X=simplify(C/(s-c));
+                    roc=['Re(s) > Re(' char(c) ')'];
+                else
+                    X=simplify(-C/(s-c));
+                    roc=['Re(s) < Re(' char(c) ')'];
+                end
+            end
+            vout='s'; if strcmp(mode,'Fourier'), vout='j\omega'; end
+            gain=''; if strcmp(support,'t<=0'), gain='-'; end
+            pair=['e^{ct}u(' chooseSign(support) 't)\longleftrightarrow ' gain '\frac{1}{' vout '-c}'];
+            R=etapeCalcul('Exponentielle unilatérale',{pair},{['C=' latex(C) ',\quad c=' latex(c)]},{[out '=' latex(X)]});
+            if strcmp(mode,'Fourier'), R=add(R,'text',cond); else, R=add(R,'text',roc); end
+            if drawBox.Value, drawDirectSignal(E,info,t);end
+            return;
+        end
+
+        [ok,A,B,omega]=detectSinusoid(y,t);
+        if ok
+            params=['A=' latex(A) ',\quad B=' latex(B) ',\quad\omega_0=' latex(omega)];
+            R=add(R,'title','Sinusoïdes et linéarité');
+
+            if strcmp(mode,'Laplace')
+                if ~strcmp(support,'t>=0')
+                    error('Paire sinus/cosinus de Laplace prevue ici pour le support t>=0.');
+                end
+                X=simplify((A*s+B*omega)/(s^2+omega^2));
+                R=add(R,'eq','u(t)[A\cos(\omega_0t)+B\sin(\omega_0t)]\longleftrightarrow\frac{As+B\omega_0}{s^2+\omega_0^2}');
+                R=add(R,'eq',params);
+                R=add(R,'eq',[out '=' latex(X)]);
+                R=add(R,'text','ROC : Re(s)>0 (si frequence reelle non nulle).');
+            else
+                if ~isempty(support)
+                    error('Fourier d''une sinusoide tronquee : pas encore pris en charge dans ce prototype.');
+                end
+                X=sym(pi)*(A*(dirac(w-omega)+dirac(w+omega)) ...
+                    +B/1i*(dirac(w-omega)-dirac(w+omega)));
+                if ~isequal(A,sym(0)), R=add(R,'title','Cosinus'); R=add(R,'eq',paireFourier('Cosinus')); end
+                if ~isequal(B,sym(0)), R=add(R,'title','Sinus'); R=add(R,'eq',paireFourier('Sinus')); end
+                R=add(R,'eq',params);
+                R=add(R,'eq',[out '=' latex(X)]);
+            end
+            if drawBox.Value, drawDirectSignal(E,info,t);end
+            return;
+        end
+        error('Expression non reconnue par cette premiere bibliotheque de regles. Il faut ajouter la propriete ou la paire correspondante au TP.');
+    end
+    function sgn=chooseSign(sup)
+        if strcmp(sup,'t>=0'), sgn=''; else, sgn='-';end
+    end
+    function sup=normalizeSupport(infoSup,v,E)
+        txt=lower(regexprep(infoSup,'\s+',''));
+        txt=strrep(txt,'≥','>='); txt=strrep(txt,'≤','<=');
+        if isempty(txt)
+            if char(v)=='n' %#ok<BDSCA>
+                if has(E,heaviside(v)), sup='n>=0';
+                elseif has(E,heaviside(-v-1)), sup='n<=-1';
+                else, sup='';end
+            else
+                if has(E,heaviside(v)), sup='t>=0';
+                elseif has(E,heaviside(-v)), sup='t<=0';
+                else, sup='';end
+            end
+        elseif ismember(txt,{'t>=0','causal','causale'}) && char(v)=='t'
+            sup='t>=0';
+        elseif ismember(txt,{'t<=0','anticausal','anticausale'}) && char(v)=='t'
+            sup='t<=0';
+        elseif ismember(txt,{'n>=0','causal','causale'}) && char(v)=='n'
+            sup='n>=0';
+        elseif ismember(txt,{'n<=-1','n<0','anticausal','anticausale'}) && char(v)=='n'
+            sup='n<=-1';
+        else
+            error('Support non reconnu : utilise t>=0, t<=0, n>=0 ou n<=-1.');
+        end
+    end
+    function [y,hasStep]=removeStep(E,v,support)
+        hasStep=false; y=E;
+        if isempty(support), return;end
+        switch support
+            case {'t>=0','n>=0'}, h=heaviside(v);
+            case 't<=0', h=heaviside(-v);
+            case 'n<=-1', h=heaviside(-v-1);
+        end
+        if has(E,h)
+            y=simplify(E/h);
+            hasStep=true;
+        end
+    end
+    function [ok,A,c]=detectExponential(y,t)
+        ok=false; A=sym(0); c=sym(0);
+        try
+            c=simplify(diff(y,t)/y);
+            if has(c,t),return;end
+            A=simplify(subs(y,t,0));
+            ok=isAlways(simplify(y-A*exp(c*t))==0);
+        catch, ok=false;end
+    end
+    function [ok,A,c]=detectGeometric(y,n)
+        ok=false; A=sym(0); c=sym(0);
+        try
+            c=simplify(subs(y,n,n+1)/y);
+            if has(c,n),return;end
+            A=simplify(subs(y,n,0));
+            ok=isAlways(simplify(y-A*c^n)==0);
+        catch,ok=false;end
+    end
+    function [ok,A,B,omega]=detectSinusoid(y,t)
+        ok=false; A=sym(0); B=sym(0); omega=sym(0);
+        try
+            k=simplify(-diff(y,t,2)/y);
+            if has(k,t)||isAlways(k==0),return;end
+            omega=simplify(sqrt(k));
+            A=simplify(subs(y,t,0));
+            B=simplify(subs(diff(y,t),t,0)/omega);
+            ok=isAlways(simplify(y-A*cos(omega*t)-B*sin(omega*t))==0);
+        catch,ok=false;end
+    end
+    function convergenceCheck(c,condition)
+        if ~isempty(symvar(c)),return;end
+        r=real(double(c));
+        if strcmp(condition,'Re(c)<0') && r>=0
+            error('Cette exponentielle causale ne satisfait pas Re(c)<0 : pas de Fourier ordinaire.');
+        elseif strcmp(condition,'Re(c)>0') && r<=0
+            error('Cette exponentielle anticausale ne satisfait pas Re(c)>0 : pas de Fourier ordinaire.');
+        end
+    end
+
+    % --------------------------------------------------------------
+    % INVERSE : FRACTIONS PARTIELLES ET ROC SELON LES CORRIGES
+    % --------------------------------------------------------------
+    function R=solveInverse(E,info,s,z)
+        mode=modeBox.Value;
+        [b,a]=rationalCoefficients(E,mode,s,z);
+        if strcmp(mode,'Z')
+            if exist('residuez','file')~=2
+                error('residuez est necessaire (Signal Processing Toolbox).');
+            end
+            [r,p,k]=residuez(b,a);
+            domain='z';
+        else
+            [r,p,k]=residue(b,a);
+            domain='s';
+        end
+        R={{'title','Etape 1 - Transformee donnee'}};
+        R=add(R,'eq',['X(' domain ')=' latex(E)]);
+        R=add(R,'title','Etape 2 - Decomposition en fractions partielles');
+        if strcmp(mode,'Z')
+            R=add(R,'eq','X(z)=K(z)+\sum_i\frac{r_i}{1-p_i z^{-1}}');
+        else
+            R=add(R,'eq','X(s)=K(s)+\sum_i\frac{r_i}{s-p_i}');
+        end
+        R=add(R,'eq',['[p_i]=' latex(sym(p(:).','r'))]);
+        R=add(R,'eq',['[r_i]=' latex(sym(r(:).','r'))]);
+        if any(abs(p(:)-p(:).')<1e-7 & ~eye(numel(p)),'all')
+            error('Les poles multiples ne sont pas encore pris en charge.');
+        end
+        if strcmp(mode,'Z')
+            Zdecomp=sym(0);
+            for i=1:numel(p)
+                Zdecomp=Zdecomp+sym(r(i),'r')/(1-sym(p(i),'r')/z);
+            end
+            for i=1:numel(k)
+                Zdecomp=Zdecomp+sym(k(i),'r')*z^(-(i-1));
+            end
+        else
+            Zdecomp=sym(0);
+            for i=1:numel(p)
+                Zdecomp=Zdecomp+sym(r(i),'r')/(s-sym(p(i),'r'));
+            end
+            for i=1:numel(k)
+                Zdecomp=Zdecomp+sym(k(i),'r')*s^(numel(k)-i);
+            end
+        end
+        R=add(R,'eq',['X(' domain ')=' latex(Zdecomp)]);
+        [lo,hi,rocText]=readROC(info,mode,p);
+        R=add(R,'title','Etape 3 - Region de convergence');
+        R=add(R,'text',rocText);
+        side=zeros(size(p));
+        for i=1:numel(p)
+            if strcmp(mode,'Z'), crit=abs(p(i));
+            else, crit=real(p(i));end
+            if crit<=lo+1e-7
+                side(i)=1;
+            elseif crit>=hi-1e-7
+                side(i)=-1;
+            else
+                error('La ROC traverse un pole : les donnees sont incoherentes.');
+            end
+        end
+        R=add(R,'title','Etape 4 - Paires de la table et linearite');
+        terms={};
+        for i=1:numel(p)
+            rr=latex(sym(r(i),'r')); pp=latex(sym(p(i),'r'));
+            if strcmp(mode,'Z')
+                pair='\frac{1}{1-pz^{-1}}\longleftrightarrow ';
+                if side(i)==1, pair=[pair 'p^n u[n]']; else, pair=[pair '-p^n u[-n-1]']; end
+            else
+                pair='\frac{1}{s-p}\longleftrightarrow ';
+                if side(i)==1, pair=[pair 'e^{pt}u(t)']; else, pair=[pair '-e^{pt}u(-t)']; end
+            end
+            R=add(R,'eq',pair);
+            R=add(R,'eq',['p=' pp ',\quad r=' rr]);
+            if strcmp(mode,'Z')
+                if side(i)==1
+                    terms{end+1}=['(' rr ')(' pp ')^{n}u[n]']; %#ok<AGROW>
+                    R=add(R,'eq',terms{end});
+                else
+                    terms{end+1}=['-(' rr ')(' pp ')^{n}u[-n-1]']; %#ok<AGROW>
+                    R=add(R,'eq',terms{end});
+                end
+            else
+                if side(i)==1
+                    terms{end+1}=['(' rr ')e^{(' pp ')t}u(t)']; %#ok<AGROW>
+                    R=add(R,'eq',terms{end});
+                else
+                    terms{end+1}=['-(' rr ')e^{(' pp ')t}u(-t)']; %#ok<AGROW>
+                    R=add(R,'eq',terms{end});
+                end
+            end
+        end
+        if strcmp(mode,'Z')
+            for i=1:numel(k)
+                terms{end+1}=['(' latex(sym(k(i),'r')) ')\delta[n-' num2str(i-1) ']']; %#ok<AGROW>
+            end
+            name='x[n]';
+        else
+            if numel(k)>1
+                error('Les derivees de Dirac en Laplace ne sont pas encore gerees.');
+            end
+            if numel(k)==1
+                terms{end+1}=['(' latex(sym(k(1),'r')) ')\delta(t)']; %#ok<AGROW>
+            end
+            name='x(t)';
+        end
+        R=add(R,'title','Resultat final');
+        if isempty(terms), rhs='0'; else,rhs=strjoin(terms,'+');end
+        R=add(R,'eq',[name '=' rhs]);
+        if drawBox.Value
+            drawInverse(r,p,k,side,mode);
+            drawROC(p,lo,hi,mode);
+        end
+    end
+    function [b,a]=rationalCoefficients(E,mode,s,z)
+        if strcmp(mode,'Z')
+            q=sym('q');
+            Et=simplify(subs(E,z,1/q));
+            [num,den]=numden(Et);
+            try
+                b=fliplr(sym2poly(expand(num)));
+                a=fliplr(sym2poly(expand(den)));
+            catch
+                error('Inverse Z : entrer une fraction rationnelle a coefficients numeriques en z^(-1).');
+            end
+        else
+            [num,den]=numden(E);
+            try
+                b=sym2poly(expand(num));
+                a=sym2poly(expand(den));
+            catch
+                error('Inverse Laplace : entrer une fraction rationnelle a coefficients numeriques en s.');
+            end
+        end
+        if isempty(a)||a(1)==0 || any(~isfinite([b a]))
+            error('Numerateur / denominateur non valides.');
+        end
+    end
+    function [lo,hi,label]=readROC(info,mode,p)
+        if ~isempty(info.low), lo=evalScalar(info.low);
+        else,lo=-inf;end
+        if ~isempty(info.high),hi=evalScalar(info.high);
+        else,hi=inf;end
+        support=lower(regexprep(info.support,'\s+',''));
+        if strcmp(mode,'Z')
+            if isempty(info.low)&&isempty(info.high)
+                if ismember(support,{'n>=0','causal','causale'})
+                    lo=max(abs(p));hi=inf;
+                elseif ismember(support,{'n<=-1','anticausal','anticausale'})
+                    lo=0;hi=min(abs(p));
+                elseif isempty(p)
+                    lo=0;hi=inf;
+                else
+                    error(['L''inverse Z bilaterale n''est pas unique sans ROC ou support. ', ...
+                        'Ajouter ; rocMin=..., ; rocMax=... ou ; support=... dans la saisie.']);
+                end
+            elseif isempty(info.low),lo=0;end
+            if lo<0 || hi<=lo, error('Bornes de ROC Z invalides.');end
+            if isinf(hi)
+                label=sprintf('|z| > %.6g',lo);
+            elseif lo==0
+                label=sprintf('|z| < %.6g',hi);
+            else
+                label=sprintf('%.6g < |z| < %.6g',lo,hi);
+            end
+        else
+            if isempty(info.low)&&isempty(info.high)
+                if ismember(support,{'t>=0','causal','causale'})
+                    lo=max(real(p));hi=inf;
+                elseif ismember(support,{'t<=0','anticausal','anticausale'})
+                    lo=-inf;hi=min(real(p));
+                elseif isempty(p)
+                    lo=-inf;hi=inf;
+                else
+                    error('Inverse Laplace bilaterale : il faut une ROC ou un support indique dans l''enonce.');
+                end
+            end
+            if hi<=lo,error('Bornes de ROC invalides.');end
+            if isinf(lo),label=sprintf('Re(s) < %.6g',hi);
+            elseif isinf(hi),label=sprintf('Re(s) > %.6g',lo);
+            else,label=sprintf('%.6g < Re(s) < %.6g',lo,hi);end
+        end
+    end
+    function nval=evalScalar(raw)
+        nval=double(str2sym(raw));
+        if ~isscalar(nval)||~isreal(nval)||isnan(nval)
+            error('Borne numerique attendue, par exemple sqrt(2)/2 ou 1.5.');
+        end
+    end
+    function drawDirectSignal(E,info,v)
+        cla(graphAx);
+        try
+            if char(v)=='n'
+                xv=-12:22;
+            else
+                xv=linspace(-5,5,700);
+            end
+            if ~isempty(info.plotRange)
+                range=split(string(info.plotRange),',');
+                if numel(range)~=2,error('Intervalle : ex. -5,5');end
+                low=evalScalar(char(range(1))); high=evalScalar(char(range(2)));
+                if char(v)=='n',xv=ceil(low):floor(high);
+                else,xv=linspace(low,high,700);end
+            end
+            sup=normalizeSupport(info.support,v,E);
+            [base,~]=removeStep(E,v,sup);
+            f=matlabFunction(base,'Vars',v);
+            y=f(xv);
+            if isscalar(y),y=y+zeros(size(xv));end
+            if strcmp(sup,'t>=0')||strcmp(sup,'n>=0'),y(xv<0)=0;end
+            if strcmp(sup,'t<=0'),y(xv>0)=0;end
+            if strcmp(sup,'n<=-1'),y(xv>=0)=0;end
+            if char(v)=='n',stem(graphAx,xv,real(y),'filled');
+            else,plot(graphAx,xv,real(y),'LineWidth',1.5);end
+            grid(graphAx,'on');
+            xlabel(graphAx,char(v)); ylabel(graphAx,['x(' char(v) ')']);
+            title(graphAx,'Signal - partie reelle');
+        catch
+            title(graphAx,'Tracer impossible : parametre symbolique ou expression non prise en charge');
+        end
+    end
+    function drawInverse(r,p,k,side,mode)
+        cla(graphAx);
+        if strcmp(mode,'Z')
+            v=-15:15; y=zeros(size(v));
+            for ii=1:numel(p)
+                if side(ii)==1,sel=v>=0;y(sel)=y(sel)+r(ii)*p(ii).^v(sel);
+                else,sel=v<=-1;y(sel)=y(sel)-r(ii)*p(ii).^v(sel);end
+            end
+            for ii=1:numel(k)
+                y(v==(ii-1))=y(v==(ii-1))+k(ii);
+            end
+            stem(graphAx,v,real(y),'filled');xlabel(graphAx,'n');ylabel(graphAx,'x[n]');
+        else
+            v=linspace(-5,5,501);y=zeros(size(v));
+            for ii=1:numel(p)
+                if side(ii)==1,sel=v>=0;y(sel)=y(sel)+r(ii)*exp(p(ii)*v(sel));
+                else,sel=v<0;y(sel)=y(sel)-r(ii)*exp(p(ii)*v(sel));end
+            end
+            plot(graphAx,v,real(y),'LineWidth',1.5);
+            xlabel(graphAx,'t');ylabel(graphAx,'x(t)');
+        end
+        grid(graphAx,'on');title(graphAx,'Transformee inverse - signal');
+    end
+    function drawROC(p,lo,hi,mode)
+        cla(rocAx);hold(rocAx,'on');
+        if strcmp(mode,'Z')
+            th=linspace(0,2*pi,400);
+            if isfinite(lo),plot(rocAx,lo*cos(th),lo*sin(th),'--');end
+            if isfinite(hi),plot(rocAx,hi*cos(th),hi*sin(th),'--');end
+            xlabel(rocAx,'Re(z)');ylabel(rocAx,'Im(z)');
+        else
+            if isfinite(lo),xline(rocAx,lo,'--');end
+            if isfinite(hi),xline(rocAx,hi,'--');end
+            xlabel(rocAx,'Re(s)');ylabel(rocAx,'Im(s)');
+        end
+        plot(rocAx,real(p),imag(p),'rx','MarkerSize',11,'LineWidth',2);
+        grid(rocAx,'on');axis(rocAx,'equal');hold(rocAx,'off');
+        title(rocAx,'Poles et frontieres de ROC (sans ombrage)');
+    end
+end

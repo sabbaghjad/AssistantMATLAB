@@ -1,0 +1,15 @@
+# Supports du cours, notes de travail et résultats locaux.
+/cours/
+/docs/
+/output/
+/archives/
+*.[Pp][Dd][Ff]
+*[Cc]orrig*
+
+# Sauvegardes temporaires de MATLAB et fichiers locaux.
+*.asv
+*.m~
+.env
+.env.*
+.DS_Store
+Thumbs.db

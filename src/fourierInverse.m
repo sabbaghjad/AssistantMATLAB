@@ -1,0 +1,195 @@
+function [rows,formula,data,copyText]=fourierInverse(raw,parameters,trace)
+% Inverse bilatérale avec la convention 1/(2*pi) et les paires du cours.
+if nargin<3, trace=false; end
+t=sym('t','real'); w=sym('omega','real'); j=sym(1i);
+twoPi=2*sym(pi);
+raw=regexprep(char(raw),'\s+','');
+raw=regexprep(raw,'^[XxYy]\((w|omega|ω)\)=','');
+raw=regexprep(raw,'(?<!\w)(w|ω)(?!\w)','omega');
+if isempty(raw) || contains(raw,';')
+    error('Saisir un spectre X(w), puis les paramètres avec ; param=a=2.');
+end
+parts={}; level=0; start=1;
+for k=1:numel(raw)
+    ch=raw(k);
+    if ch=='(', level=level+1; elseif ch==')', level=level-1; end
+    if level<0, error('Vérifier les parenthèses du spectre.'); end
+    if level==0 && k>start && ismember(ch,'+-') && ~ismember(raw(k-1),'*/^+-') ...
+            && isempty(regexp(raw(start:k-1),'\d[eE]$','once'))
+        parts{end+1}=raw(start:k-1); %#ok<AGROW>
+        start=k;
+    end
+end
+if level~=0, error('Vérifier les parenthèses du spectre.'); end
+parts{end+1}=raw(start:end);
+data=struct('t',[],'x',[],'w',[],'X',[],'spectralImpulses',zeros(0,2), ...
+    'temporalImpulses',zeros(0,2),'canPlot',false);
+rows={}; pieces=cell(size(parts)); copyPieces=pieces;
+if numel(parts)>1
+    rows=etapeCalcul('Linéarité',{paireFourier('Linéarité')},{}, ...
+        {'x(t)=\sum_k x_k(t)'});
+end
+x=sym(0); X=sym(0); timeNodes=sym(zeros(0,2)); freqNodes=timeNodes;
+spectralEdges=sym([]);
+for k=1:numel(parts)
+    input=parts{k};
+    if ~isempty(regexpi(input,'(?:rect(?:angle)?|trian(?:gle)?|sinc(?:pi)?)\(','once'))
+        squared=endsWith(input,')^2');
+        src=input;
+        if squared, src=src(1:end-2); end
+        src=regexprep(src,'\<omega\>','t');
+        if startsWith(src,'+'), src=src(2:end); end
+        names=regexp(src,'[A-Za-z]\w*','match');
+        relevant=cellfun(@(p) ismember(strtrim(extractBefore(string(p),'=')),string(names)),parameters);
+        sol=fourierFenetres(src,parameters(relevant));
+        tr=sol.terms;
+        if numel(tr)~=1 || ~isempty(tr.mod) || (squared && ~strcmp(tr.shape,'sinc'))
+            error('Utiliser des rectangles ou triangles non modulés, ou un sinc éventuellement au carré.');
+        end
+        A=tr.amp; B=tr.width; center=tr.center;
+        params={['A=' latex(A)]};
+        if strcmp(tr.shape,'sinc')
+            if squared
+                title='Triangle'; tau=4*B;
+                y=A*max(1-2*abs(t)/tau,0)/ (2*B);
+                pieces{k}=[latex(A/(2*B)) '\Lambda_{' latex(tau) '}(t)'];
+                copyPieces{k}=sprintf('%s*trian(t,%s)',char(A/(2*B)),char(tau));
+            else
+                title='Rectangle'; tau=2*B;
+                y=A*rect(t,tau)/(2*B);
+                pieces{k}=[latex(A/(2*B)) '\Pi_{' latex(tau) '}(t)'];
+                copyPieces{k}=sprintf('%s*rect(t,%s)',char(A/(2*B)),char(tau));
+            end
+            F=A*cardinal(B*w)^(1+squared);
+            refs={paireFourier(title)};
+            params{end+1}=['\tau=' latex(tau)];
+        else
+            power=1+strcmp(tr.shape,'trian');
+            if power==1
+                title='Sinc'; F=A*rect(w-center,B);
+            else
+                title='Triangle · Dualité'; F=A*max(1-2*abs(w-center)/B,0);
+            end
+            gain=A*B/(twoPi*power); scale=B/(2*power);
+            spectralEdges=[spectralEdges center-B/2 center+B/2]; %#ok<AGROW>
+            y=gain*cardinal(scale*t)^power*exp(j*center*t);
+            suffix=''; if power==2, suffix='^2'; end
+            pieces{k}=[latex(gain) '\,\mathrm{sinc}' suffix '\left(' latex(scale) 't\right)'];
+            copyPieces{k}=sprintf('(%s)*sinc((%s)*t)',char(gain),char(scale));
+            if power==2, copyPieces{k}=[copyPieces{k} '^2']; end
+            if power==1, refs={paireFourier('Sinc')};
+            else, refs={paireFourier('Triangle'),paireFourier('Dualité')}; end
+            if power==1
+                params{end+1}=['\omega_b=' latex(B) ',\quad\omega_0=' latex(center)];
+            else
+                params{end+1}=['\tau=' latex(B) ',\quad\omega_0=' latex(center)];
+            end
+            if ~isequal(center,sym(0))
+                title=[title ' · Modulation']; refs{end+1}=paireFourier('Modulation');
+                pieces{k}=[pieces{k} 'e^{j(' latex(center) ')t}'];
+                copyPieces{k}=[copyPieces{k} sprintf('*exp(1i*(%s)*t)',char(center))];
+            end
+        end
+        x=x+y; X=X+F;
+    else
+        F=str2sym(regexprep(input,'\<delta\(','dirac('));
+        F=subs(F,sym('omega'),w);
+        for parameter=parameters
+            p=split(string(parameter{1}),'=');
+            if numel(p)~=2 || ismember(strtrim(p(1)),["w","omega","t","i","j","pi"])
+                error('Paramètre attendu sous la forme a=2.');
+            end
+            F=subs(F,str2sym(strtrim(p(1))),str2sym(strtrim(p(2))));
+        end
+        if has(F,sym('t')), error('Saisir un spectre en fonction de w.'); end
+        nodes=findSymType(F,'dirac');
+        params={};
+        if isequal(F,sym(0))
+            title='Linéarité'; refs={paireFourier(title)};
+            y=sym(0);
+        elseif ~isempty(nodes)
+            if numel(nodes)~=1, error('Saisir une somme de Dirac pondérés.'); end
+            args=children(nodes);
+            if numel(args)~=1, error('Utiliser un Dirac sans dérivée.'); end
+            arg=args{1}; slope=diff(arg,w);
+            if has(slope,w) || isAlways(slope==0,'Unknown','false')
+                error('Utiliser un Dirac à argument affine en w.');
+            end
+            center=simplify(-subs(arg,w,0)/slope);
+            coefficient=simplify(F/nodes);
+            if has(coefficient,nodes), error('Utiliser une somme de Dirac pondérés.'); end
+            weight=simplify(subs(coefficient,w,center)/abs(slope));
+            freqNodes(end+1,:)=[center weight];
+            title='Exponentielle complexe'; refs={paireFourier(title)};
+            y=weight/twoPi*exp(j*center*t);
+            params={['\omega_0=' latex(center) ',\quad A=' latex(weight)]};
+        elseif ~has(F,w)
+            title='Dirac'; refs={paireFourier(title)};
+            timeNodes(end+1,:)=[sym(0) F];
+            y=F*dirac(t); X=X+F;
+        else
+            [num,den]=numden(F);
+            degree=polynomialDegree(den,w);
+            if has(num,w) || ~ismember(double(degree),[1 2])
+                error('Paire inverse non reconnue. Utiliser des fenêtres, des sinc, des raies ou des fractions exponentielles du premier ordre et leur carré.');
+            end
+            n=double(degree);
+            lead=diff(den,w,n)/factorial(n);
+            offset=simplify(subs(diff(den,w,n-1),w,0)/(factorial(n)*lead));
+            if ~isAlways(simplify(den-lead*(w+offset)^n)==0,'Unknown','false')
+                error('Décomposer la fraction en termes à un seul pôle avant la saisie.');
+            end
+            A=simplify(num*j^n/lead); a=simplify(j*offset);
+            if isAlways(imag(a)~=0,'Unknown','false') || isAlways(a==0,'Unknown','false')
+                error('Le taux de décroissance doit être réel et non nul.');
+            end
+            title='Exponentielles causales'; key=title;
+            if n==2, key='Exponentielle causale pondérée par t'; end
+            refs={paireFourier(key)};
+            v=t;
+            if isAlways(a<0,'Unknown','false') || startsWith(char(a),'-')
+                title=[title ' · Inversion']; refs{end+1}=paireFourier('Inversion');
+                a=-a; A=(-1)^n*A; v=-t;
+            end
+            y=A*v^(n-1)*exp(-a*v)*heaviside(v);
+            params={['A=' latex(A) ',\quad a=' latex(a) ',\quad a>0']};
+            X=X+F;
+        end
+        if isempty(timeNodes) || isempty(findSymType(y,'dirac')), x=x+y; end
+        pieces{k}=latex(y);
+        copyPieces{k}=strrep(char(y),'heaviside(','u(');
+    end
+    label='x(t)';
+    if numel(parts)>1, label=['x_{' num2str(k) '}(t)']; end
+    rows=[rows etapeCalcul(title,refs,params,{[label '=' pieces{k}]})]; %#ok<AGROW>
+end
+formula=['x(t)=' strrep(strjoin(pieces,'+'),'+-','-')];
+copyText=['x(t)=' strrep(strjoin(copyPieces,'+'),'+-','-')];
+if numel(parts)>1, rows=[rows etapeCalcul('Somme',{},{},{formula})]; end
+if trace && isempty(setdiff(symvar([x X spectralEdges reshape(timeNodes,1,[]) reshape(freqNodes,1,[])]),[t w]))
+    data.t=linspace(-12,12,2401);
+    edges=double([spectralEdges reshape(freqNodes(:,1),1,[])]);
+    extent=max([20 abs(edges)*1.2]);
+    data.w=unique([linspace(-extent,extent,2401) edges]);
+    data.x=samples(x,t,data.t); data.X=samples(X,w,data.w);
+    data.temporalImpulses=double(timeNodes); data.spectralImpulses=double(freqNodes);
+    data.canPlot=true;
+end
+end
+
+function value=rect(v,width)
+value=heaviside(v+width/2)-heaviside(v-width/2);
+end
+
+function value=cardinal(v)
+value=piecewise(v==0,1,sin(v)/v);
+end
+
+function values=samples(expr,variable,grid)
+try
+    fn=matlabFunction(expr,'Vars',variable);
+    values=fn(grid)+zeros(size(grid));
+catch
+    values=double(subs(expr,variable,grid));
+end
+end

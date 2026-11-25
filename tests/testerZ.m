@@ -1,0 +1,174 @@
+function testerZ
+z=sym('z'); q=1/z;
+w=sym(pi)/4; t=q/2;
+direct={
+'x[n]=sin(π*n/4)u[n]',sin(w)*q/(1-2*cos(w)*q+q^2)
+'x[n]=δ[n+3]−δ[n−3]',z^3-q^3
+'x[n]=(1/2)^|n|; condition=(1/2)<1',1/(1-q/2)-1/(1-2*q)
+'x[n]=(1/2)^(n−1)u[n−1]',q/(1-q/2)
+'x[n]=(1/2)^(n+1)u[n+1]',z/(1-q/2)
+'x[n]=n³(0.5)ⁿu[n]',t*(1+4*t+t^2)/(1-t)^4
+'x[n]=10cos(n*π/4+π/4)',10*(cos(w)-q)/(1-2*cos(w)*q+q^2)
+'x[n]=(n+1)²u[n]',(1+q)/(1-q)^3
+'3*(2/3)^(n-2)*u[n-2]',3*q^2/(1-2*q/3)
+};
+failures={};
+ranges=[1 inf;0 inf;.5 2;.5 inf;.5 inf;.5 inf;1 inf;1 inf;2/3 inf];
+catalogue=catalogueZ; assert(numel(catalogue)==21);
+plots=figure('Visible','off'); plotCleanup=onCleanup(@() delete(plots));
+layout=tiledlayout(plots,1,2); time=nexttile(layout); map=nexttile(layout);
+for k=1:size(direct,1)
+    try
+        S=transformeeZ(direct{k,1},'Directe');
+        assert(isAlways(simplify(S.X-direct{k,2})==0));
+        v=-5:12; y=S.branches.sample(v);
+        assert(numel(y)==numel(v) && all(isfinite(y)));
+        assert(max(abs(S.branches.bounds(1)-ranges(k,1)))<1e-12 && isequal(S.branches.bounds(2),ranges(k,2)));
+        tracerZ(time,map,S,1,'Partie réelle');
+        assert(isequal(findobj(time,'Type','stem').YData,real(S.branches.sample(S.n))));
+        assert(~isempty(findobj(map,'Type','patch')));
+        if k==4
+            titles=cellfun(@(r)r{2},S.rows(cellfun(@(r)strcmp(r{1},'title'),S.rows)),'UniformOutput',false);
+            assert(isequal(titles,{'Exponentielle','Décalage'}));
+            assert(any(cellfun(@(r)strcmp(r{2},catalogue(2).paire),S.rows)));
+        elseif k==6
+            assert(nnz(cellfun(@(r) isequal(r,{'title','Dérivé'}),S.rows))==3);
+            assert(isequal(S.poles,repmat(0.5,4,1)));
+            assert(contains(strjoin(S.answers),'m=4') && contains(strjoin(S.answers),'\mathrm{Stable}'));
+        end
+        % Comparaison indépendante avec les coefficients de la série de Laurent.
+        if k~=3
+            Q=sym('q'); series=taylor(subs(S.X,z,1/Q)*Q^5,Q,'Order',19);
+            for j=1:numel(v)
+                assert(abs(y(j)-double(subs(diff(series,Q,v(j)+5),Q,0)/factorial(v(j)+5)))<1e-8);
+            end
+        else
+            assert(max(abs(y-0.5.^abs(v)))<1e-12);
+        end
+        fprintf('OK directe %d\n',k);
+    catch err
+        failures{end+1}=sprintf('Directe %d : %s',k,getReport(err,'basic','hyperlinks','off'));
+    end
+end
+v=-5:6;
+capture=transformeeZ('1/(1-0.25*(z^-2));rocMin=0.5','Inverse');
+assert(startsWith(capture.answers{1},'x[n]='));
+assert(any(strcmp(capture.answers,'\mathrm{Stable}')));
+assert(isequal(capture.branches.sample(-1:3),[0 1 0 0.25 0]));
+tests={
+'1/(1-q^2/4); rocMin=1/2',.5*(.5.^v+(-.5).^v).*(v>=0)
+'1/(1-q^2/4); rocMax=1/2',-.5*(.5.^v+(-.5).^v).*(v<0)
+'1/(1+q^2/4); rocMin=1/2',.5*((.5i).^v+(-.5i).^v).*(v>=0)
+'H(z)=(1-q)/(1-q-3*q^2/4); rocMin=3/2',(.25*1.5.^v+.75*(-.5).^v).*(v>=0)
+'(1-q)/((1-q)*(1-q-3*q^2/4)); support=causal',(.75*1.5.^v+.25*(-.5).^v).*(v>=0)
+'H(z)=(1-q/4)/((1-q/4)*(1-q/3)); support=causal',(1/3).^v.*(v>=0)
+'1/(1-q/3)^2; support=causal',(v+1).*(1/3).^v.*(v>=0)
+'(2-q)/(1-q-3*q^2/4); rocMin=3/2',(1.5.^v+(-.5).^v).*(v>=0)
+'(1-q-3*q^2/4)/(2-q); rocMin=1/2',-2*.5.^v.*(v>=0)+2.5*(v==0)+.75*(v==1)
+'1/((1-q)*(1+q)); support=causal',(1+(-1).^v)/2.*(v>=0)
+'(1-q^3)/(1-q); support=causal',double(v>=0 & v<=2)
+'(q-q^2)/((1-q)*(1-2*q+2*q^2)); support=causal',sqrt(2).^v.*sin(pi*v/4).*(v>=0)
+};
+for k=1:size(tests,1)
+    try
+        S=transformeeZ(tests{k,1},'Inverse');
+        assert(max(abs(S.branches.sample(v)-tests{k,2}))<1e-8);
+        tracerZ(time,map,S,1,'Partie réelle');
+        assert(~isempty(findobj(time,'Type','stem')) && ~isempty(findobj(map,'Type','patch')));
+        if k==4
+            assert(isequal(sort(S.poles(:)),[-.5;1.5]) && isequal(sort(S.zeros(:)),[0;1]));
+            assert(isequal(S.branches.bounds,[1.5 inf]) && contains(strjoin(S.answers),'\mathrm{Instable}'));
+        elseif k==6
+            assert(numel(S.poles)==1 && contains(strjoin(S.answers),'\mathrm{Stable}'));
+        end
+        fprintf('OK inverse %d\n',k);
+    catch err
+        failures{end+1}=sprintf('Inverse %d : %s',k,getReport(err,'basic','hyperlinks','off'));
+    end
+end
+S=transformeeZ('1/((1-q/2)*(1-2*q))','Inverse');
+assert(numel(S.branches)==3 && isequal(S.branches(2).bounds,[.5 2]));
+expected=(.5.^v/(-3)).*(v>=0)-(4/3)*2.^v.*(v<0);
+assert(max(abs(S.branches(2).sample(v)-expected))<1e-10);
+S=transformeeZ('H(z)=1/(1-q); support=causal','Inverse');
+assert(contains(strjoin(S.answers),'\mathrm{Instable}'));
+S=transformeeZ('H(z)=(1-3*q/2)/(1-7*q/2+q^2/2); support=causal','Inverse');
+p=(7+[1 -1]*sqrt(41))/4; A=(p(1)-1.5)/diff(fliplr(p));
+assert(max(abs(sort(S.poles(:))-sort(p(:))))<1e-10 && isequal(sort(S.zeros(:)),[0;1.5]));
+assert(abs(S.branches.bounds(1)-p(1))<1e-10 && contains(strjoin(S.answers),'\mathrm{Instable}'));
+h=(A*p(1).^v+(1-A)*p(2).^v).*(v>=0);
+assert(max(abs(S.branches.sample(v)-h))<1e-9);
+assert(startsWith(S.answers{1},'h[n]=') && count(S.answers{1},'\right)^{n}')==2);
+assert(count(S.answers{1},'{2\,\sqrt{41}}')==2 && count(S.answers{1},'u[n]')==2);
+assert(~contains(S.answers{1},'(-1)^{n}'));
+decimal=transformeeZ('H(z)=(1-1.5*z^-1)/(1-3.5*z^-1+0.5*z^-2); support=causal','Inverse');
+assert(isequal(decimal.X,S.X) && isequal(decimal.answers,S.answers));
+assert(contains(decimal.rows{1}{2},'1.5') && contains(decimal.rows{1}{2},'3.5'));
+tracerZ(time,map,S,1,'Partie réelle');
+assert(~isempty(findobj(time,'Type','stem')) && ~isempty(findobj(map,'DisplayName','Pôles')));
+S=transformeeZ('(1-3*q/2)/((1-q)*(1-7*q/2+q^2/2)); support=causal','Inverse');
+assert(max(abs(S.branches.sample(v)-cumsum(h)))<1e-9);
+assert(isempty(failures),'%s',strjoin(failures,newline));
+symbolic={'sin(Ω₀n)u[n]','δ[n+N]-δ[n-N]','a^|n|; condition=|a|<1; condition=a~=0','a^(n-1)u[n-1]','a^(n+1)u[n+1]'};
+a=sym('a'); omega=sym('Omega0'); N=sym('N');
+reference={sin(omega)*q/(1-2*cos(omega)*q+q^2),z^N-z^(-N), ...
+    1/(1-a*q)-1/(1-q/a),q/(1-a*q),z/(1-a*q)};
+saved=assumptions(a);
+parenthesized=transformeeZ('(a^abs(n));condition=abs(a)<1','Directe');
+assert(isAlways(simplify(parenthesized.X-reference{3})==0));
+assert(contains(parenthesized.branches.label,'<|z|<'));
+for k=1:numel(symbolic)
+    S=transformeeZ(symbolic{k},'Directe');
+    assert(isAlways(simplify(S.X-reference{k})==0,'Unknown','false'));
+    if k==2, assert(contains(S.branches.label,'0<|z|<\infty')); end
+    if k==3
+        assert(contains(S.branches.label,'a') && contains(S.branches.label,'<|z|<'));
+        assert(contains(strjoin(S.answers),'\mathrm{Stable}') && contains(strjoin(S.answers),'Non\ causal'));
+    end
+end
+assert(isequal(assumptions(a),saved));
+s=transformeeZ('X(z)=1/(1-2*q)','Inverse');
+assert(~s.branches(1).includesInfinity && s.branches(2).includesInfinity);
+assert(contains(strjoin(s.answers),'\mathrm{Stable}') && contains(strjoin(s.answers),'\mathrm{Instable}'));
+fig=AssistantMATLAB; cleanup=onCleanup(@() delete(fig));
+boxes=findall(fig,'Type','uidropdown');
+mode=boxes(arrayfun(@(b) any(strcmp(b.Items,'Fourier')),boxes));
+op=boxes(arrayfun(@(b) any(strcmp(b.Items,'Directe')),boxes));
+component=boxes(arrayfun(@(b) any(strcmp(b.Items,'Module')),boxes));
+branch=boxes(arrayfun(@(b) any(strcmp(b.Items,'RdC')),boxes));
+mode.Value='Z'; mode.ValueChangedFcn(mode,[]);
+box=findall(fig,'Tag','equationSignal'); run=findall(fig,'Text','RESOUDRE');
+box.Value='a^(n-1)*u[n-1]; trace=a=1/2'; run.ButtonPushedFcn(run,[]);
+st=findall(fig,'Type','stem'); assert(numel(st)==1 && st.YData(st.XData==1)==1);
+op.Value='Inverse'; op.ValueChangedFcn(op,[]);
+box.Value=tests{4,1}; run.ButtonPushedFcn(run,[]);
+tab=findall(fig,'Type','uitab','Title','Pôles-zéros et ROC');
+ax=findall(tab,'Type','axes');
+assert(numel(findall(ax,'Type','patch'))==1 && isequal(ax.DataAspectRatio,[1 1 1]));
+assert(isequal(findobj(ax,'DisplayName','Zéros').Marker,'o'));
+assert(isequal(findobj(ax,'DisplayName','Pôles').Marker,'x'));
+assert(isequal(findobj(ax,'DisplayName','Cercle unité').Color,[0 .55 .17]));
+box.Value='1/((1-1i*q/3)*(1-2*q))'; run.ButtonPushedFcn(run,[]);
+assert(numel(branch.Items)==3); branch.Value=branch.Items{2}; branch.ValueChangedFcn(branch,[]);
+selector=boxes(arrayfun(@(b) contains(b.Tooltip,'équation à copier'),boxes));
+assert(numel(selector.Items)==3); selector.Value=2;
+copy=findall(fig,'Text','Copier la réponse');
+savedClipboard=clipboard('paste'); clipboardCleanup=onCleanup(@()clipboard('copy',savedClipboard));
+copy.ButtonPushedFcn(copy,[]);
+reference=transformeeZ(box.Value,'Inverse');
+assert(strcmp(clipboard('paste'),reference.copies{2}));
+for label=component.Items
+    component.Value=label{1}; component.ValueChangedFcn(component,[]);
+    st=findall(fig,'Type','stem'); assert(all(isfinite(st.YData)));
+end
+op.Value='Fonction de transfert'; op.ValueChangedFcn(op,[]);
+box.Value='Y(z)=3/(1-q/2); X(z)=3'; run.ButtonPushedFcn(run,[]);
+copy=findall(fig,'Text','Copier la réponse'); copy.ButtonPushedFcn(copy,[]);
+result=regexp(clipboard('paste'),'^H\(z\)=(.+)$','tokens','once');
+assert(~isempty(result) && isAlways(simplify(str2sym(result{1})-1/(1-q/2))==0));
+answer=findall(findall(fig,'Type','uitab','Title','Réponse'),'Type','uilabel');
+assert(strcmp(answer.VerticalAlignment,'top') && strcmp(answer.HorizontalAlignment,'left'));
+assert(numel(answer.Text)==1 && contains(string(answer.Text),'H(z)='));
+drawnow;
+disp('OK symboles, carte 5.10, tiges, trois branches et quatre composantes dans Version2.');
+end

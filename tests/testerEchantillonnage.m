@@ -10,12 +10,12 @@ cases={
     'Énergie par Parseval','2*sinc(3*t)',{'\Pi_{6}','<\infty'},[]
     'Énergie par Parseval','omega0*sinc(omega0*t)^2',{'\Lambda_{','\omega_0','<\infty'},[]
     'Énergie par Parseval','2*sinc(3*t)^2',{'\Lambda_{12}','<\infty'},[]
-    'Échantillonnage','omega0*sinc(omega0*t)^2',{'\frac{\pi}{T_e}','\sum_{k=-\infty}^{\infty}'},[]
+    'Échantillonnage','omega0*sinc(omega0*t)^2',{'\frac{3{,}1416}{T_e}','\sum_{k=-\infty}^{\infty}'},[]
     'Échantillonnage','2*sinc(3*t)^2',{'\Lambda_{12}','\sum_{k=-\infty}^{\infty}'},[]
     'Comparer les spectres','omega0*sinc(omega0*t)^2',{ },[4 1 2]
     'Comparer les spectres','2*sinc(3*t)^2; r=5,1.5',{ },[5 1.5]
-    'Restitution','omega0*sinc(omega0*t)^2',{'x_r(t)=','\mathrm{sinc}^{2}','\mathrm{sinc}\left('},[4 2]
-    'Restitution','2*sinc(3*t)^2; r=5,1,3',{'x_r(t)=','\mathrm{sinc}^{2}','\int_{-\frac{\omega_e}{2}}'},[5 1 3]
+    'Restitution','omega0*sinc(omega0*t)^2',{'x_r(t)','\mathrm{sinc}^{2}','\mathrm{sinc}\left('},[4 2]
+    'Restitution','2*sinc(3*t)^2; r=5,1,3',{'x_r(t)','\mathrm{sinc}^{2}','\int_{-\frac{\omega_e}{2}}'},[5 1 3]
 };
 for i=1:size(cases,1)
     operation=cases{i,1}; raw=cases{i,2}; ratios=cases{i,4};

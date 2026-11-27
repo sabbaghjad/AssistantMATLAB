@@ -22,7 +22,7 @@ for idx=1:numel(terms)
     if squared, term=term(1:end-2); end
     m=regexp(term,['^\((?<gain>' scalar ')\)\*sinc\(\((?<rate>' scalar ')\)\*t\)$'],'names','once');
     if isempty(m), return; end
-    A=str2sym(m.gain); B=abs(str2sym(m.rate));
+    A=expressionRationnelleZ(m.gain); B=abs(expressionRationnelleZ(m.rate));
     if isAlways(B==0,'Unknown','false'), return; end
     if ~squared
         shape='rect'; width=2*B;

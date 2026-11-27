@@ -14,7 +14,7 @@ end
 shift=paireFourier('Décalage');
 for k=1:numel(terms)
     tr=terms(k); width=sym(tr.width); center=sym(tr.center);
-    A=['A=' latex(sym(tr.amp))]; d=latex(width); m=latex(center);
+    A=['A=' latexCalcul(sym(tr.amp))]; d=latexCalcul(width); m=latexCalcul(center);
     params={A}; rules={};
     switch tr.shape
         case {'rect','trian'}
@@ -25,11 +25,11 @@ for k=1:numel(terms)
             end
             rules={pair};
             if ~isequal(center,sym(0)), rules{end+1}=shift; title=[title ' · Décalage']; end
-            params={[A ',\quad\tau=' d ',\quad t_0=\frac{' latex(center-width/2) '+(' latex(center+width/2) ')}{2}=' m]};
+            params={[A ',\quad\tau=' d ',\quad t_0=\frac{' latexCalcul(center-width/2) '+(' latexCalcul(center+width/2) ')}{2}=' m]};
         case 'sinc'
             title='Sinc';
             rules={paireFourier('Sinc')};
-            params={[A ',\quad B=' d ',\quad\omega_b=2B=' latex(2*width)]};
+            params={[A ',\quad B=' d ',\quad\omega_b=2B=' latexCalcul(2*width)]};
         case {'delta','u'}
             if strcmp(tr.shape,'delta')
                 title='Dirac'; pair=paireFourier(title);
@@ -45,14 +45,14 @@ for k=1:numel(terms)
         case 'pente'
             title='Pente et intégration par parties';
             rules={'X(\omega)=\int_L^R\frac{A(t-L)}{\tau}e^{-j\omega t}\,dt','\int u\,dv=uv-\int v\,du'};
-            params={[A ',\quad L=' latex(center-width/2) ',\quad R=' latex(center+width/2) ',\quad\tau=R-L=' d]};
+            params={[A ',\quad L=' latexCalcul(center-width/2) ',\quad R=' latexCalcul(center+width/2) ',\quad\tau=R-L=' d]};
     end
     label=labels{k};
     if numel(terms)==1, label=[name '(\omega)']; end
     if ~isempty(tr.mod)
         unmod=tr; unmod.mod='';
         rows=[rows etapeCalcul(title,rules,params,{['P(\omega)=' latexFenetre(struct('terms',unmod))]})];
-        title='Modulation'; params={['\omega_0=' latex(tr.freq)]};
+        title='Modulation'; params={['\omega_0=' latexCalcul(tr.freq)]};
         low='P(\omega-\omega_0)'; high='P(\omega+\omega_0)';
         if strcmp(tr.mod,'sin'), rhs=['\frac{' low '-' high '}{2j}'];
         else, rhs=['\frac{' low '+' high '}{2}']; end

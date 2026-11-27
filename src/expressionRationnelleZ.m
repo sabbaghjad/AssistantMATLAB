@@ -1,5 +1,6 @@
 function expression=expressionRationnelleZ(raw)
 % Les décimales des exercices représentent des rapports exacts.
+raw=char(raw);
 [first,last,tokens]=regexp(raw,'(?<![\w.])(\d*)\.(\d+)([eE][+-]?\d+)?','start','end','tokens');
 for i=numel(first):-1:1
     parts=tokens{i};

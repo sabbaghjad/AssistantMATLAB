@@ -39,4 +39,24 @@ for i=1:size(cases,1)
     assert(~any(contains(labels,'Resolution impossible')) && any(contains(labels,cases{i,4})),strjoin(labels,newline));
 end
 disp('Démarches communes et paires Z/Laplace validées.');
+formatTests={'Fourier','Directe','sqrt(2)*exp(-t)*u(t)',{'1{,}4142'}, {'\sqrt{2}'}; ...
+    'Fourier','Inverse','0.5/(1+1i*w)',{'}{2}'}, {'0{,}5'}; ...
+    'Laplace','Directe','0.5*exp(-sqrt(2)*t)*u(t)',{'1{,}4142'}, {'\sqrt{2}'}; ...
+    'Laplace','Inverse','1/(s+sqrt(2)); support=causal',{'1{,}4142'}, {'\sqrt{2}'}};
+answer=findall(findall(fig,'Type','uitab','Title','Réponse'),'Type','uilabel');
+for i=1:size(formatTests,1)
+    mode.Value=formatTests{i,1}; mode.ValueChangedFcn(mode,[]);
+    op.Value=formatTests{i,2}; op.ValueChangedFcn(op,[]);
+    box.Value=formatTests{i,3}; run.ButtonPushedFcn(run,[]);
+    shown=join(string(answer.Text));
+    assert(all(cellfun(@(token) contains(shown,token),formatTests{i,4})),shown);
+    assert(~any(contains(shown,formatTests{i,5})),shown);
+end
+assert(strcmp(notationCours(['a=' latexCalcul(sym(3)/4)]),'a=\frac{3}{4}'));
+assert(strcmp(notationCours(['a=' latexCalcul(sym(111)/101)]),'a\approx 1{,}099'));
+[~,formula,~,copy]=fourierInverse('0.5/(sqrt(2)+1i*w)',{});
+assert(contains(notationCours(formula),'1{,}4142') && contains(copy,'2^(1/2)') && ~contains(copy,'1.4142'));
+mixed=notationCours(latexCalcul(sym(3)/4+sym(1i)*sqrt(sym(2))));
+assert(contains(mixed,'\frac{3}{4}') && contains(mixed,'1{,}4142') && contains(mixed,'j'));
+disp('Affichage des fractions simples et valeurs arrondies vérifié en Fourier et Laplace.');
 end

@@ -24,13 +24,13 @@ end
 if isempty(modulation), error('Saisir un cosinus de la forme cos(b*t+phi).'); end
 if numel(extra)>1, error('Donner une seule définition de X(w).'); end
 t=sym('t','real');
-phase=subs(str2sym(modulation{1}),sym('t'),t);
+phase=subs(expressionRationnelleZ(modulation{1}),sym('t'),t);
 b=diff(phase,t); phi=subs(phase,t,0);
 if ~isempty(symvar([b phi])) || ~isAlways(phase==b*t+phi)
     error('Le cosinus doit avoir une pulsation et une phase constantes.');
 end
-leftShift=latex(sym('omega','real')-b);
-rightShift=latex(sym('omega','real')+b);
+leftShift=latexCalcul(sym('omega','real')-b);
+rightShift=latexCalcul(sym('omega','real')+b);
 firstPhase=phaseExponentielle(phi,'');
 secondPhase=phaseExponentielle(-phi,'');
 firstTime=phaseExponentielle(b,'t');
@@ -39,8 +39,8 @@ sumTerms=[firstPhase 'X(' leftShift ')+' secondPhase 'X(' rightShift ')'];
 formula=['Y(\omega)=\frac{1}{2}\left[' sumTerms '\right]'];
 rows={{'title','1. Écrire les identités d’Euler'}, ...
     {'eq','\cos(\theta)=\frac{e^{j\theta}+e^{-j\theta}}{2},\quad\sin(\theta)=\frac{e^{j\theta}-e^{-j\theta}}{2j}'}, ...
-    {'eq',['\theta=\omega_0t+\phi,\quad\omega_0=' latex(b) ',\quad\phi=' latex(phi)]}, ...
-    {'eq',['\cos\left(' latex(phase) '\right)=\frac{1}{2}\left[' firstTime firstPhase '+' secondTime secondPhase '\right]']}, ...
+    {'eq',['\theta=\omega_0t+\phi,\quad\omega_0=' latexCalcul(b) ',\quad\phi=' latexCalcul(phi)]}, ...
+    {'eq',['\cos\left(' latexCalcul(phase) '\right)=\frac{1}{2}\left[' firstTime firstPhase '+' secondTime secondPhase '\right]']}, ...
     {'title','Modulation'}, ...
     {'eq',paireFourier('Modulation')}, ...
     {'eq',['\mathcal{F}\{x(t)' firstTime '\}=X(' leftShift ')']}, ...
@@ -78,9 +78,9 @@ if ~isempty(extra)
         end
     end
     if ~compact
-        expanded=['Y(\omega)=' latex(shifted)];
+        expanded=['Y(\omega)=' latexCalcul(shifted)];
         rows=[rows etapeCalcul('Substitution du spectre',{}, ...
-            {['X(\omega)=' latex(X)]},{expanded})];
+            {['X(\omega)=' latexCalcul(X)]},{expanded})];
         answers{1}=expanded;
         if isempty(T) && isempty(setdiff(symvar(result),omega)) && isempty(findSymType(result,'dirac'))
             bound=max(10,2*abs(double(b))+2)*abs(scale);
@@ -113,13 +113,13 @@ end
 name='Y';
 if affine
     name='Z';
-    changed=['Z(\omega)=' strtrim(latex(sym(a/abs(scale)))) ...
-        phaseExponentielle(sym(c/scale),'\omega') 'Y\left(\frac{\omega}{' latex(sym(scale)) '}\right)'];
+    changed=['Z(\omega)=' strtrim(latexCalcul(sym(a/abs(scale)))) ...
+        phaseExponentielle(sym(c/scale),'\omega') 'Y\left(\frac{\omega}{' latexCalcul(sym(scale)) '}\right)'];
     rows(end+1:end+3)={{'title','Transformer le signal modulé'}, ...
         {'eq','z(t)=a\,y(bt+c)\ \longleftrightarrow\ \frac{a}{|b|}e^{j\omega\frac{c}{b}}Y\left(\frac{\omega}{b}\right)'},{'eq',changed}};
     answers{end+1}=changed;
     if ~isempty(extra) && ~compact
-        answers{end+1}=['Z(\omega)=' latex(result)];
+        answers{end+1}=['Z(\omega)=' latexCalcul(result)];
         rows{end+1}={'eq',answers{end}};
     end
 end
@@ -153,8 +153,8 @@ end
 function [rows,answers,spacing]=periodicRows(rows,answers,T,name)
 spacing=2*pi/T;
 rows(end+1:end+6)={{'title','Signal périodique'},{'eq',paireFourier('Signal périodique')}, ...
-    {'eq',['\omega_0=\frac{2\pi}{T},\quad T=' latex(sym(T)) ',\quad\omega_0=' latex(2*sym(pi)/sym(T))]}, ...
-    {'eq',['F_n=\frac{1}{T}' name '(n\omega_0)=\frac{1}{' latex(sym(T)) '}' name '\left(' latex(2*sym(pi)/sym(T)) 'n\right)']}, ...
+    {'eq',['\omega_0=\frac{2\pi}{T},\quad T=' latexCalcul(sym(T)) ',\quad\omega_0=' latexCalcul(2*sym(pi)/sym(T))]}, ...
+    {'eq',['F_n=\frac{1}{T}' name '(n\omega_0)=\frac{1}{' latexCalcul(sym(T)) '}' name '\left(' latexCalcul(2*sym(pi)/sym(T)) 'n\right)']}, ...
     {'title','Transformée du signal périodique'},{'eq','X(\omega)=2\pi\sum_{n=-\infty}^{\infty} F_n\delta(\omega-n\omega_0)'}};
 answers(end+1:end+2)={rows{end-2}{2},rows{end}{2}};
 end

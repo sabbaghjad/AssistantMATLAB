@@ -34,8 +34,8 @@ function figureUI = Version2
     resultPanel.Layout.Row=2;
     resultPanel.Layout.Column=2;
 
-    left = uigridlayout(inputPanel,[12 1]);
-    left.RowHeight={24,36,24,36,24,40,36,37,0,42,32,'1x'};
+    left = uigridlayout(inputPanel,[13 1]);
+    left.RowHeight={24,36,24,36,0,24,40,36,37,0,42,32,'1x'};
     left.Padding=[15 15 15 15];
     left.Scrollable='on';
     left.RowSpacing=6;
@@ -45,6 +45,12 @@ function figureUI = Version2
     uilabel(left,'Text','Opération','FontWeight','bold');
     operationBox = uidropdown(left,'Items',{'Directe','Inverse'}, ...
         'Value','Directe','ValueChangedFcn',@updateHints);
+    interpretationGrid=uigridlayout(left,[1 2],'ColumnWidth',{'fit','1x'}, ...
+        'Padding',[0 0 0 0],'Visible','off');
+    uilabel(interpretationGrid,'Text','Type de suite','FontWeight','bold');
+    interpretationBox=uidropdown(interpretationGrid,'Tag','zInterpretation', ...
+        'Items',{'Réponse impulsionnelle','Réponse à l’échelon','Suite quelconque'}, ...
+        'ItemsData',{'impulsion','echelon','suite'},'Value','impulsion');
     equationHeader=uigridlayout(left,[1 2], ...
         'ColumnWidth',{'1x','fit'},'Padding',[0 0 0 0]);
     uilabel(equationHeader,'Text','Équation du problème','FontWeight','bold');
@@ -106,8 +112,12 @@ function figureUI = Version2
     branchBox=uidropdown(zControls,'Items',{'RdC'},'ValueChangedFcn',@refreshZ);
     componentBox=uidropdown(zControls,'Items',{'Partie réelle','Partie imaginaire','Module','Phase (rad)'},'ValueChangedFcn',@refreshZ);
     zPlot=[];
+    laplacePlot=[];
     graphAx=uiaxes(graphGrid);
-    rocGrid=uigridlayout(rocTab,[1 1]);
+    rocGrid=uigridlayout(rocTab,[2 1]);
+    rocGrid.RowHeight={0,'1x'};
+    laplaceRocBox=uidropdown(rocGrid,'Tag','laplaceRocBranch','Items',{'RdC'}, ...
+        'Visible','off','ValueChangedFcn',@refreshZ);
     rocAx=uiaxes(rocGrid);
     title(graphAx,'Graphique facultatif');
     title(rocAx,'Poles / region de convergence');
@@ -132,7 +142,7 @@ function figureUI = Version2
         elseif strcmp(modeBox.Value,'Z')
             operationBox.Items={'Directe','Inverse','Fonction de transfert','Réalisation de filtre','Équation aux différences'};
         else
-            operationBox.Items={'Directe','Inverse'};
+            operationBox.Items={'Directe','Inverse','Réponse à une entrée','Réponse à l’échelon','Équation différentielle'};
         end
         equationEditorButton.Visible=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Inverse');
         currentTask={modeBox.Value,operationBox.Value};
@@ -140,14 +150,22 @@ function figureUI = Version2
         taskKey=currentTask;
         if ~isempty(blocksTab), delete(blocksTab); blocksTab=[]; end
         filterTask=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Réalisation de filtre');
+        zTransform=strcmp(modeBox.Value,'Z') && ismember(operationBox.Value,{'Directe','Inverse'});
+        interpretationGrid.Visible=zTransform;
+        left.RowHeight{5}=0;
+        if zTransform, left.RowHeight{5}=36; end
         formGrid.Visible=filterTask; drawBox.Visible=~filterTask;
-        left.RowHeight{9}=0; left.RowHeight{8}=37;
-        if filterTask, left.RowHeight{9}=58; left.RowHeight{8}=0; end
-        zPlot=[];
+        left.RowHeight{10}=0; left.RowHeight{9}=37;
+        if filterTask, left.RowHeight{10}=58; left.RowHeight{9}=0; end
+        zPlot=[]; laplacePlot=[];
+        rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
         zReplies={}; copyBranch.Visible='off'; answerGrid.RowHeight{2}=0;
         copyButton.Enable='off';
         if strcmp(modeBox.Value,'Z')
             graphTab.Title='Signal discret'; rocTab.Title='Pôles-zéros et ROC';
+            graphGrid.RowHeight={32,'1x'};
+        elseif strcmp(modeBox.Value,'Laplace')
+            graphTab.Title='Signal temporel'; rocTab.Title='Pôles-zéros et RdC';
             graphGrid.RowHeight={32,'1x'};
         else
             graphTab.Title='Signal temporel'; rocTab.Title='Poles et ROC';
@@ -163,7 +181,15 @@ function figureUI = Version2
             if strcmp(operationBox.Value,'Directe')
                 suggestion='25*exp(-5*t)*u(t)';
             else
-                suggestion='3*s/(s^2-s-2); support=causal';
+                switch operationBox.Value
+                    case 'Inverse', suggestion='3*s/(s^2-s-2); support=causal';
+                    case 'Réponse à une entrée'
+                        suggestion='H(s)=(s+2)/(s^2+2*s-3); x(t)=delta(t)+exp(-2*t)*u(t); stable';
+                    case 'Réponse à l’échelon'
+                        suggestion='H(s)=1/((s+1)*(s+2)); rocMin=-1';
+                    case 'Équation différentielle'
+                        suggestion="y''(t)+3*y'(t)+2*y(t)=1; y(0)=1; y'(0)=1";
+                end
             end
         else
             if strcmp(operationBox.Value,'Directe')
@@ -183,9 +209,9 @@ function figureUI = Version2
         sketch.Visible=~inverseFourier && ~filterTask;
         sketch.Enable=active;
         if inverseFourier || filterTask
-            left.RowHeight{7}=0;
+            left.RowHeight{8}=0;
         else
-            left.RowHeight{7}=36;
+            left.RowHeight{8}=36;
         end
         if active
             suggestion='-rect(t+3.5,3)+trian(t-1,4)';
@@ -295,7 +321,8 @@ function figureUI = Version2
         R{end+1}={kind,txt};
     end
     function solve(~,~)
-        zPlot=[];
+        zPlot=[]; laplacePlot=[];
+        rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
         zReplies={}; copyBranch.Visible='off'; answerGrid.RowHeight{2}=0;
         solvedInput=equationBox.Value;
         copyText=''; copyButton.Enable='off'; copyButton.Text='Copier pour la saisie';
@@ -332,18 +359,18 @@ function figureUI = Version2
                     solveTransferZ(equationBox.Value);
                     return
                 end
-                S=transformeeZ(equationBox.Value,operationBox.Value);
+                S=transformeeZ(equationBox.Value,operationBox.Value,interpretationBox.Value);
                 if drawBox.Value
                     zPlot=S;
                     if ~isempty(info.plotValues)
                         plotInput=strjoin([{equationBox.Value} strcat('param=',info.plotValues)],';');
                         try
-                            zPlot=transformeeZ(plotInput,operationBox.Value);
+                            zPlot=transformeeZ(plotInput,operationBox.Value,interpretationBox.Value);
                         catch err
                             S.rows{end+1}={'text',['Paramètres de tracé : ' err.message]};
                         end
                     end
-                    labels=arrayfun(@(b) plainROC(b.label),zPlot.branches,'UniformOutput',false);
+                    labels=branchLabels(zPlot.branches);
                     branchBox.Items=labels; branchBox.Value=labels{1};
                     refreshZ([],[]);
                 end
@@ -351,7 +378,45 @@ function figureUI = Version2
                 copyButton.Text='Copier la réponse';
                 zReplies=S.copies;
                 if numel(zReplies)>1
-                    copyBranch.Items=arrayfun(@(b) ['Copier la branche · ' plainROC(b.label)],S.branches,'UniformOutput',false);
+                    copyBranch.Items=cellfun(@(label) ['Copier la branche · ' label], ...
+                        branchLabels(S.branches),'UniformOutput',false);
+                    copyBranch.ItemsData=1:numel(zReplies); copyBranch.Value=1;
+                    copyBranch.Visible='on'; answerGrid.RowHeight{2}=32;
+                end
+                copyButton.Enable=~isempty(copyText);
+                tabs.SelectedTab=answerTab; return
+            end
+            if strcmp(modeBox.Value,'Laplace')
+                S=transformeeLaplace(equationBox.Value,operationBox.Value);
+                if drawBox.Value
+                    laplacePlot=S;
+                    if ~isempty(info.plotValues)
+                        plotInput=strjoin([{equationBox.Value} strcat('param=',info.plotValues)],';');
+                        try
+                            numeric=transformeeLaplace(plotInput,operationBox.Value);
+                            assert(numel(numeric.branches)==numel(S.branches), ...
+                                'Les paramètres de tracé changent le nombre de régions de convergence.');
+                            laplacePlot=numeric;
+                        catch err
+                            S.rows{end+1}={'text',['Paramètres de tracé : ' err.message]};
+                        end
+                    end
+                    labels={S.branches.selectorLabel};
+                    branchBox.Items=labels; branchBox.Value=labels{1};
+                    if numel(labels)>1
+                        laplaceRocBox.Items=labels; laplaceRocBox.Value=labels{1};
+                        rocGrid.RowHeight={32,'1x'}; laplaceRocBox.Visible='on';
+                    end
+                    try
+                        refreshZ([],[]);
+                    catch err
+                        S.rows{end+1}={'text',['Graphiques · ' err.message]};
+                    end
+                end
+                writeRows(S.rows); showAnswer(S.answers); copyText=S.copy;
+                zReplies=S.copies;
+                if numel(zReplies)>1
+                    copyBranch.Items=strcat('Copier la branche · ',{S.branches.selectorLabel});
                     copyBranch.ItemsData=1:numel(zReplies); copyBranch.Value=1;
                     copyBranch.Visible='on'; answerGrid.RowHeight{2}=32;
                 end
@@ -402,7 +467,7 @@ function figureUI = Version2
                 if ~isempty(baseSpectrum)
                     if isempty(cosine)
                         X=expressionSpectrale(baseSpectrum,sym('omega','real'),info.parameters);
-                        formula=['X(\omega)=' latex(X)];
+                        formula=['X(\omega)=' latexCalcul(X)];
                         rows=etapeCalcul('Paires inversées par linéarité', ...
                             {paireFourier('Sinc'),paireFourier('Triangle'),paireFourier('Dualité'),paireFourier('Modulation')}, ...
                             {},{formula});
@@ -570,10 +635,22 @@ function figureUI = Version2
         height=64+38*tallest+30*count(txt,'\\');
     end
 
-    function refreshZ(~,~)
-        if isempty(zPlot), return; end
-        idx=find(strcmp(branchBox.Items,branchBox.Value),1);
-        tracerZ(graphAx,rocAx,zPlot,idx,componentBox.Value);
+    function refreshZ(source,~)
+        if isempty(zPlot) && isempty(laplacePlot), return; end
+        if isempty(laplacePlot)
+            idx=find(strcmp(branchBox.Items,branchBox.Value),1);
+            tracerZ(graphAx,rocAx,zPlot,idx,componentBox.Value);
+        else
+            if strcmp(laplaceRocBox.Visible,'on')
+                if isequal(source,laplaceRocBox)
+                    branchBox.Value=laplaceRocBox.Value;
+                else
+                    laplaceRocBox.Value=branchBox.Value;
+                end
+            end
+            idx=find(strcmp(branchBox.Items,branchBox.Value),1);
+            tracerLaplace(graphAx,rocAx,laplacePlot,idx,componentBox.Value);
+        end
     end
 
     function solveTransferZ(input)
@@ -584,20 +661,21 @@ function figureUI = Version2
         signal=struct;
         for k=1:2
             tokens=expressions{k};
-            signal.(tokens{1})=str2sym(regexprep(tokens{2},'\<q\>','(1/z)'));
+            signal.(tokens{1})=expressionRationnelleZ(regexprep(tokens{2},'\<q\>','(1/z)'));
         end
         for k=1:numel(info.parameters)
             kv=split(string(info.parameters{k}),'=');
             assert(numel(kv)==2 && isvarname(kv(1)),'Paramètre invalide.');
-            signal.X=subs(signal.X,sym(kv(1)),str2sym(kv(2)));
-            signal.Y=subs(signal.Y,sym(kv(1)),str2sym(kv(2)));
+            value=expressionRationnelleZ(char(kv(2)));
+            signal.X=subs(signal.X,sym(kv(1)),value);
+            signal.Y=subs(signal.Y,sym(kv(1)),value);
         end
         assert(~isAlways(signal.X==0,'Unknown','false'),'X(z) doit être non identiquement nulle.');
         H=simplifyFraction(signal.Y/signal.X);
-        formula=['H(z)=' latex(H)];
-        writeRows({{'text','Système LTI au repos initial. La relation Y(z)=H(z)X(z) donne le quotient.'}, ...
-            {'eq',['H(z)=\frac{Y(z)}{X(z)}=\frac{' latex(signal.Y) '}{' latex(signal.X) '}']}, {'eq',formula}});
-        showAnswer({formula}); tabs.SelectedTab=answerTab;
+        formula=['H(z)=' latexCalcul(H)];
+        rows={{'text','Système LTI au repos initial. La relation Y(z)=H(z)X(z) donne le quotient.'}, ...
+            {'eq',['H(z)=\frac{Y(z)}{X(z)}=\frac{' latexCalcul(signal.Y) '}{' latexCalcul(signal.X) '}']}, {'eq',formula}};
+        writeRows(rows); showAnswer({formula}); tabs.SelectedTab=answerTab;
         copyText=['H(z)=' char(H)]; copyButton.Text='Copier la réponse'; copyButton.Enable='on';
     end
 
@@ -606,7 +684,7 @@ function figureUI = Version2
         selected=formNames([formBoxes.Value]);
         assert(~isempty(selected),'Cocher au moins une forme de réalisation.');
         [H,forms]=realisationFiltreZ(equationBox.Value,selected);
-        formula=['H(z)=' latex(H)];
+        formula=['H(z)=' latexCalcul(H)];
         rows={{'text','Réalisation causale au repos initial.'},{'eq','q=z^{-1}'}};
         blocksTab=uitab(tabs,'Title','Schémas en blocs');
         blockLayout=uigridlayout(blocksTab,[1 1]);
@@ -624,10 +702,21 @@ function figureUI = Version2
         copyText=['H(z)=' char(H)]; copyButton.Text='Copier la réponse';
     end
 
-    function label=plainROC(label)
-        label=strrep(strrep(label,'\infty','∞'),'\forall\,z','tout z');
-        label=regexprep(label,'\\frac\{([^{}]+)\}\{([^{}]+)\}','$1/$2');
-        label=strrep(strrep(label,'\left',''),'\right','');
+    function labels=branchLabels(branches)
+        labels=cell(1,numel(branches));
+        for i=1:numel(branches)
+            label=branches(i).displayLabel;
+            label=regexprep(label,'\\appDecimal\{((?:[^{}]|\{[^{}]*\})*)\}','$1');
+            label=strrep(label,'{,}',',');
+            label=strrep(label,'\quad',' ');
+            label=regexprep(label,'\\mathrm\{([^{}]*)\}','$1');
+            label=strrep(strrep(label,'\infty','∞'),'\forall\,z','tout z');
+            label=regexprep(label,'\\frac\{([^{}]+)\}\{([^{}]+)\}','$1/$2');
+            labels{i}=strrep(strrep(label,'\left',''),'\right','');
+        end
+        if numel(unique(labels))<numel(labels)
+            for i=1:numel(labels), labels{i}=sprintf('%d · %s',i,labels{i}); end
+        end
     end
 
     function configureSpectrum(count)
@@ -648,7 +737,7 @@ function figureUI = Version2
         R=steps;
         for k=1:numel(conditions), R=add(R,'eq',conditions{k}); end
         R=add(R,'title','Résultat');
-        formula=[upper(lhs) '(\omega)=' latex(simplify(X))];
+        formula=[upper(lhs) '(\omega)=' latexCalcul(simplify(X))];
         R=add(R,'eq',formula);
         if drawBox.Value
             try
@@ -783,7 +872,7 @@ function figureUI = Version2
         raw=regexprep(raw,'(?<![A-Za-z0-9_])u\[([^\]]+)\]','heaviside($1)');
         raw=regexprep(raw,'(?<![A-Za-z0-9_])u\(','heaviside(');
         raw=strrep(raw,'δ','dirac');
-        E=str2sym(raw);
+        E=expressionRationnelleZ(raw);
         for jj=1:numel(info.parameters)
             parts=split(string(info.parameters{jj}),'=');
             if numel(parts)~=2
@@ -793,7 +882,7 @@ function figureUI = Version2
             if isempty(regexp(name,'^[A-Za-z][A-Za-z0-9_]*$','once'))
                 error('Nom de parametre invalide. Exemple : a=5.');
             end
-            E=subs(E,sym(name),str2sym(char(parts(2))));
+            E=subs(E,sym(name),expressionRationnelleZ(char(parts(2))));
         end
         E=simplify(E);
     end
@@ -838,8 +927,8 @@ function figureUI = Version2
             else
                 error('Pour cet exemple Z, le support doit etre n>=0 ou n<=-1.');
             end
-            R=etapeCalcul('Suite géométrique',{reference},{['C=' latex(C) ',\quad a=' latex(a)]}, ...
-                {[out '=' latex(X)],roc});
+            R=etapeCalcul('Suite géométrique',{reference},{['C=' latexCalcul(C) ',\quad a=' latexCalcul(a)]}, ...
+                {[out '=' latexCalcul(X)],roc});
             if drawBox.Value, drawDirectSignal(E,info,n);end
             return;
         end
@@ -866,24 +955,24 @@ function figureUI = Version2
             else
                 if strcmp(support,'t>=0')
                     X=simplify(C/(s-c));
-                    roc=['Re(s) > Re(' char(c) ')'];
+                    roc=['\operatorname{Re}(s)>' latexCalcul(real(c))];
                 else
                     X=simplify(-C/(s-c));
-                    roc=['Re(s) < Re(' char(c) ')'];
+                    roc=['\operatorname{Re}(s)<' latexCalcul(real(c))];
                 end
             end
             vout='s'; if strcmp(mode,'Fourier'), vout='j\omega'; end
             gain=''; if strcmp(support,'t<=0'), gain='-'; end
             pair=['e^{ct}u(' chooseSign(support) 't)\longleftrightarrow ' gain '\frac{1}{' vout '-c}'];
-            R=etapeCalcul('Exponentielle unilatérale',{pair},{['C=' latex(C) ',\quad c=' latex(c)]},{[out '=' latex(X)]});
-            if strcmp(mode,'Fourier'), R=add(R,'text',cond); else, R=add(R,'text',roc); end
+            R=etapeCalcul('Exponentielle unilatérale',{pair},{['C=' latexCalcul(C) ',\quad c=' latexCalcul(c)]},{[out '=' latexCalcul(X)]});
+            if strcmp(mode,'Fourier'), R=add(R,'text',cond); else, R=add(R,'eq',mentionBornes(roc)); end
             if drawBox.Value, drawDirectSignal(E,info,t);end
             return;
         end
 
         [ok,A,B,omega]=detectSinusoid(y,t);
         if ok
-            params=['A=' latex(A) ',\quad B=' latex(B) ',\quad\omega_0=' latex(omega)];
+            params=['A=' latexCalcul(A) ',\quad B=' latexCalcul(B) ',\quad\omega_0=' latexCalcul(omega)];
             R=add(R,'title','Sinusoïdes et linéarité');
 
             if strcmp(mode,'Laplace')
@@ -893,7 +982,7 @@ function figureUI = Version2
                 X=simplify((A*s+B*omega)/(s^2+omega^2));
                 R=add(R,'eq','u(t)[A\cos(\omega_0t)+B\sin(\omega_0t)]\longleftrightarrow\frac{As+B\omega_0}{s^2+\omega_0^2}');
                 R=add(R,'eq',params);
-                R=add(R,'eq',[out '=' latex(X)]);
+                R=add(R,'eq',[out '=' latexCalcul(X)]);
                 R=add(R,'text','ROC : Re(s)>0 (si frequence reelle non nulle).');
             else
                 if ~isempty(support)
@@ -904,7 +993,7 @@ function figureUI = Version2
                 if ~isequal(A,sym(0)), R=add(R,'title','Cosinus'); R=add(R,'eq',paireFourier('Cosinus')); end
                 if ~isequal(B,sym(0)), R=add(R,'title','Sinus'); R=add(R,'eq',paireFourier('Sinus')); end
                 R=add(R,'eq',params);
-                R=add(R,'eq',[out '=' latex(X)]);
+                R=add(R,'eq',[out '=' latexCalcul(X)]);
             end
             if drawBox.Value, drawDirectSignal(E,info,t);end
             return;
@@ -1008,15 +1097,15 @@ function figureUI = Version2
             domain='s';
         end
         R={{'title','Etape 1 - Transformee donnee'}};
-        R=add(R,'eq',['X(' domain ')=' latex(E)]);
+        R=add(R,'eq',['X(' domain ')=' latexCalcul(E)]);
         R=add(R,'title','Etape 2 - Decomposition en fractions partielles');
         if strcmp(mode,'Z')
             R=add(R,'eq','X(z)=K(z)+\sum_i\frac{r_i}{1-p_i z^{-1}}');
         else
             R=add(R,'eq','X(s)=K(s)+\sum_i\frac{r_i}{s-p_i}');
         end
-        R=add(R,'eq',['[p_i]=' latex(sym(p(:).','r'))]);
-        R=add(R,'eq',['[r_i]=' latex(sym(r(:).','r'))]);
+        R=add(R,'eq',['[p_i]=' latexCalcul(sym(p(:).','r'))]);
+        R=add(R,'eq',['[r_i]=' latexCalcul(sym(r(:).','r'))]);
         if any(abs(p(:)-p(:).')<1e-7 & ~eye(numel(p)),'all')
             error('Les poles multiples ne sont pas encore pris en charge.');
         end
@@ -1037,10 +1126,10 @@ function figureUI = Version2
                 Zdecomp=Zdecomp+sym(k(i),'r')*s^(numel(k)-i);
             end
         end
-        R=add(R,'eq',['X(' domain ')=' latex(Zdecomp)]);
+        R=add(R,'eq',['X(' domain ')=' latexCalcul(Zdecomp)]);
         [lo,hi,rocText]=readROC(info,mode,p);
         R=add(R,'title','Etape 3 - Region de convergence');
-        R=add(R,'text',rocText);
+        R=add(R,'eq',mentionBornes(rocText));
         side=zeros(size(p));
         for i=1:numel(p)
             if strcmp(mode,'Z'), crit=abs(p(i));
@@ -1056,7 +1145,7 @@ function figureUI = Version2
         R=add(R,'title','Etape 4 - Paires de la table et linearite');
         terms={};
         for i=1:numel(p)
-            rr=latex(sym(r(i),'r')); pp=latex(sym(p(i),'r'));
+            rr=latexCalcul(sym(r(i),'r')); pp=latexCalcul(sym(p(i),'r'));
             if strcmp(mode,'Z')
                 pair='\frac{1}{1-pz^{-1}}\longleftrightarrow ';
                 if side(i)==1, pair=[pair 'p^n u[n]']; else, pair=[pair '-p^n u[-n-1]']; end
@@ -1086,7 +1175,7 @@ function figureUI = Version2
         end
         if strcmp(mode,'Z')
             for i=1:numel(k)
-                terms{end+1}=['(' latex(sym(k(i),'r')) ')\delta[n-' num2str(i-1) ']']; %#ok<AGROW>
+                terms{end+1}=['(' latexCalcul(sym(k(i),'r')) ')\delta[n-' num2str(i-1) ']']; %#ok<AGROW>
             end
             name='x[n]';
         else
@@ -1094,7 +1183,7 @@ function figureUI = Version2
                 error('Les derivees de Dirac en Laplace ne sont pas encore gerees.');
             end
             if numel(k)==1
-                terms{end+1}=['(' latex(sym(k(1),'r')) ')\delta(t)']; %#ok<AGROW>
+                terms{end+1}=['(' latexCalcul(sym(k(1),'r')) ')\delta(t)']; %#ok<AGROW>
             end
             name='x(t)';
         end
@@ -1151,11 +1240,11 @@ function figureUI = Version2
             elseif isempty(info.low),lo=0;end
             if lo<0 || hi<=lo, error('Bornes de ROC Z invalides.');end
             if isinf(hi)
-                label=sprintf('|z| > %.6g',lo);
+                label=['|z|>' latexCalcul(sym(lo,'r'))];
             elseif lo==0
-                label=sprintf('|z| < %.6g',hi);
+                label=['|z|<' latexCalcul(sym(hi,'r'))];
             else
-                label=sprintf('%.6g < |z| < %.6g',lo,hi);
+                label=[latexCalcul(sym(lo,'r')) '<|z|<' latexCalcul(sym(hi,'r'))];
             end
         else
             if isempty(info.low)&&isempty(info.high)
@@ -1170,15 +1259,24 @@ function figureUI = Version2
                 end
             end
             if hi<=lo,error('Bornes de ROC invalides.');end
-            if isinf(lo),label=sprintf('Re(s) < %.6g',hi);
-            elseif isinf(hi),label=sprintf('Re(s) > %.6g',lo);
-            else,label=sprintf('%.6g < Re(s) < %.6g',lo,hi);end
+            shownLo=sym(lo,'r'); shownHi=sym(hi,'r');
+            if ~isempty(info.low), shownLo=expressionRationnelleZ(info.low); end
+            if ~isempty(info.high), shownHi=expressionRationnelleZ(info.high); end
+            if isinf(lo) && isinf(hi), label='\forall s';
+            elseif isinf(lo), label=['\operatorname{Re}(s)<' latexCalcul(shownHi)];
+            elseif isinf(hi), label=['\operatorname{Re}(s)>' latexCalcul(shownLo)];
+            else, label=[latexCalcul(shownLo) '<\operatorname{Re}(s)<' latexCalcul(shownHi)]; end
         end
     end
     function nval=evalScalar(raw)
-        nval=double(str2sym(raw));
+        nval=double(expressionRationnelleZ(raw));
         if ~isscalar(nval)||~isreal(nval)||isnan(nval)
             error('Borne numerique attendue, par exemple sqrt(2)/2 ou 1.5.');
+        end
+    end
+    function label=mentionBornes(label)
+        if contains(label,'\appDecimal')
+            label=[label '\quad(\mathrm{bornes\ arrondies})'];
         end
     end
     function drawDirectSignal(E,info,v)

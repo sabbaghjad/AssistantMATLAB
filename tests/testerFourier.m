@@ -5,8 +5,9 @@ eq=findall(fig,'Type','uieditfield','Tag','equationSignal');
 button=findall(fig,'Text','RESOUDRE');
 assert(isscalar(eq) && isscalar(button));
 assert(strcmp(eq.Value,'-rect(t+3.5,3)+trian(t-1,4)'));
-assert(numel(findall(fig,'Type','uidropdown'))==2);
 operation=findall(fig,'Type','uidropdown','Value','Directe');
+assert(isscalar(operation));
+answer=findall(findall(fig,'Type','uitab','Title','Réponse'),'Type','uilabel');
 operation.Value='Énergie par Parseval'; operation.ValueChangedFcn(operation,[]);
 assert(strcmp(eq.Value,'sinc(t)'));
 operation.Value='Directe'; operation.ValueChangedFcn(operation,[]);
@@ -20,14 +21,14 @@ signals={'cos(pi*t)*rect(t,2)','sin(pi*t)*rect(t,2)', ...
     'T*rect(t,2*T)-T*trian(t,2*T)','-rect(t+3.5,3)+trian(t-1,4)','5*sinc(3*t)'};
 for k=1:numel(signals)
     eq.Value=signals{k}; button.ButtonPushedFcn(button,[]);
-    if ~any(startsWith(string({findall(fig,'Type','uilabel').Text}),'$X(\omega)='))
+    if ~any(startsWith(string(answer.Text),'$X(\omega)'))
         disp({findall(fig,'Type','uilabel').Text}'); error('Échec : %s',signals{k});
     end
 end
 % Variante libre sans ouvrir d'exemple : comparaison avec la définition.
 eq.Value='x(t)=-2*RECTANGLE(t+2,3)+3*TRIANGLE(t-1,4)';
 button.ButtonPushedFcn(button,[]);
-assert(any(startsWith(string({findall(fig,'Type','uilabel').Text}),'$X(\omega)=')));
+assert(any(startsWith(string(answer.Text),'$X(\omega)')));
 assert(numel(findall(fig,'Type','line'))==5);
 s=fourierFenetres(eq.Value);
 w=[0 0.5 1 3];
@@ -62,7 +63,7 @@ button.ButtonPushedFcn(button,[]);
 assert(isempty(findall(fig,'Type','line')));
 eq.Value='T*trian(t,2*T); trace=T=4'; button.ButtonPushedFcn(button,[]);
 assert(numel(findall(fig,'Type','line'))==5);
-assert(any(contains(string({findall(fig,'Type','uilabel').Text}),'T^2')));
+assert(any(contains(string(answer.Text),'T^2')));
 a=fourierFenetres('sin(3*t)*[u(t+2)-u(t-4)]'); assert(a.terms.center==1 && a.terms.width==6);
 for form={'sinc(t)','sincpi(t)','5*sinc(3*t)'}
     c=fourierFenetres(form{1});

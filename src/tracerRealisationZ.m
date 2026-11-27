@@ -156,13 +156,8 @@ if isequal(gain,sym(1)), arrow(ax,x2,y,sign(x2-x1),0,.13,.10); return; end
 middle=(x1+x2)/2;
 direction=sign(x2-x1);
 arrow(ax,middle+direction*.13,y,direction,0,.27,.19);
-label=char(gain);
-if numel(label)>10 && isempty(symvar(gain))
-    value=double(gain);
-    label=['≈' sprintf('%.4g',value)];
-    if ~isreal(value), label=['≈' char(vpa(gain,3))]; end
-end
-text(ax,middle,y+.19,label,'HorizontalAlignment','center','Interpreter','none','FontSize',11);
+label=notationCours(latexCalcul(gain));
+text(ax,middle,y+.19,['$' label '$'],'HorizontalAlignment','center','Interpreter','latex','FontSize',11);
 end
 
 function summer(ax,x,y)

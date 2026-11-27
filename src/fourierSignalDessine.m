@@ -45,7 +45,7 @@ signal=zeros(size(t)); spec=complex(zeros(size(w))); impulses=zeros(0,2);
 terms=struct('shape',{},'amp',{},'center',{},'width',{},'mod',{},'freq',{});
 pieces=cell(1,numel(shapes));
 substituted=pieces; developed=pieces; inputPieces=pieces;
-la=@(value) strtrim(latex(sym(value)));
+la=@(value) strtrim(latexCalcul(sym(value)));
 frequency=['\frac{\omega}{' la(b) '}'];
 if b==-1, frequency='-\omega'; elseif b==1, frequency='\omega'; end
 spectralImpulses=false;
@@ -129,7 +129,7 @@ end
 end
 
 function [substituted,developed,copy]=windowPair(gain,width,center,power,a,b,c)
-la=@(value) strtrim(latex(sym(value)));
+la=@(value) strtrim(latexCalcul(sym(value)));
 scale=width/abs(b);
 argument='\omega';
 if scale~=1, argument=[la(scale) '\omega']; end
@@ -145,7 +145,7 @@ function factor=phaseFactor(delay)
 factor='';
 if delay==0, return; end
 sign=''; if delay<0, sign='-'; end
-coefficient=''; if abs(delay)~=1, coefficient=strtrim(latex(sym(abs(delay)))); end
+coefficient=''; if abs(delay)~=1, coefficient=strtrim(latexCalcul(sym(abs(delay)))); end
 factor=['e^{' sign 'j' coefficient '\omega}'];
 end
 

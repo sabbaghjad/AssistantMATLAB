@@ -7,7 +7,7 @@ src=regexprep(src,'(?:echelon|u)\(','u(','ignorecase');
 m=regexp(src,'^(?<gain>.*?)\*?[\[(]u\((?<left>[^()]*)\)-u\((?<right>[^()]*)\)[\])]$','names','once');
 if isempty(m), error('Saisir A*(u(t)-u(t-1)) ou A*exp(-a*t)*(u(t)-u(t-1)).'); end
 g=m.gain; if isempty(g), g='1'; end
-env=str2sym(g); L=simplify(t-str2sym(m.left)); R=simplify(t-str2sym(m.right));
+env=expressionRationnelleZ(g); L=simplify(t-expressionRationnelleZ(m.left)); R=simplify(t-expressionRationnelleZ(m.right));
 for k=1:numel(known)
     p=split(string(known{k}),'=');
     if numel(p)~=2 || isempty(regexp(p(1),'^[A-Za-z]\w*$','once')) || p(1)=="t", error('Utiliser une valeur comme a=2.'); end
@@ -23,14 +23,14 @@ if any(isAlways(imag([A a L R])~=0,'Unknown','false'))
 end
 if isAlways(T<=0,'Unknown','false'), error('La borne droite doit dépasser la borne gauche.'); end
 rows={{'title','Fenêtre par différence d’échelons'},{'eq','u(t-L)-u(t-R)=\Pi_{R-L}\left(t-\frac{L+R}{2}\right)'}, ...
-    {'eq',['L=' latex(L) ',\quad R=' latex(R) ',\quad \tau=R-L=' latex(T) '>0']}, ...
+    {'eq',['L=' latexCalcul(L) ',\quad R=' latexCalcul(R) ',\quad \tau=R-L=' latexCalcul(T) '>0']}, ...
     {'title','Définition de la transformée de Fourier'},{'eq','X(\omega)=\int_{-\infty}^{\infty}x(t)e^{-j\omega t}\,dt'}, ...
-    {'eq',['X(\omega)=\int_{' latex(L) '}^{' latex(R) '}' latex(env) '\,e^{-j\omega t}\,dt']}};
+    {'eq',['X(\omega)=\int_{' latexCalcul(L) '}^{' latexCalcul(R) '}' latexCalcul(env) '\,e^{-j\omega t}\,dt']}};
 hasDecay=~isAlways(a==0,'Unknown','false');
 decay='';
-if hasDecay, decay=latex(-a*T); end
+if hasDecay, decay=latexCalcul(-a*T); end
 frequency='j\omega';
-if ~isAlways(T==1,'Unknown','false'), frequency=['j\omega\left(' latex(T) '\right)']; end
+if ~isAlways(T==1,'Unknown','false'), frequency=['j\omega\left(' latexCalcul(T) '\right)']; end
 positive=['\left(1-e^{' decay '+' frequency '}\right)'];
 negative=['\left(1-e^{' decay '-' frequency '}\right)'];
 if isempty(decay), positive=strrep(positive,'^{+','^{'); end
@@ -38,17 +38,17 @@ if isempty(decay), positive=strrep(positive,'^{+','^{'); end
 rate='j\omega';
 denominator='\omega^2';
 if hasDecay
-    rate=[latex(a) '+j\omega'];
-    denominator=[latex(a^2) '+\omega^2'];
+    rate=[latexCalcul(a) '+j\omega'];
+    denominator=[latexCalcul(a^2) '+\omega^2'];
 end
 startFactor='';
 energyFactor='';
 if ~isAlways(L==0,'Unknown','false')
-    startFactor=['e^{-\left(' rate '\right)\left(' latex(L) '\right)}'];
-    if hasDecay, energyFactor=latex(exp(-2*a*L)); end
+    startFactor=['e^{-\left(' rate '\right)\left(' latexCalcul(L) '\right)}'];
+    if hasDecay, energyFactor=latexCalcul(exp(-2*a*L)); end
 end
-gain=latex(A);
-energyGain=latex(A^2);
+gain=latexCalcul(A);
+energyGain=latexCalcul(A^2);
 if isAlways(A==1,'Unknown','false'), gain=''; end
 if isAlways(A^2==1,'Unknown','false'), energyGain=''; end
 rows(end+1:end+2)={{'text','Évaluer la primitive aux deux bornes. Mettre le terme de la borne gauche en facteur.'}, ...
@@ -58,7 +58,7 @@ rows(end+1:end+3)={{'title','Densité spectrale d’énergie'}, ...
     {'eq',['P_D(\omega)=X(\omega)X(-\omega)=\frac{' energyGain energyFactor positive negative '}{' denominator '}']}};
 if ~isAlways(a~=0,'Unknown','false')
     rows{end+1}={'text','Lorsque le dénominateur s’annule en ω = 0, prendre la limite. La densité vaut alors le carré de l’aire de la porte.'};
-    rows{end+1}={'eq',['P_D(0)=' latex(A^2*T^2) '\quad\mathrm{si}\quad a=0']};
+    rows{end+1}={'eq',['P_D(0)=' latexCalcul(A^2*T^2) '\quad\mathrm{si}\quad a=0']};
 end
 curve=[];
 if isempty(symvar([A a L R]))

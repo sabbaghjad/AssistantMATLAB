@@ -1,9 +1,22 @@
-function S=transformeeZ(input,operation)
+function S=transformeeZ(input,operation,interpretation)
+if nargin<3, interpretation='impulsion'; end
+assert(ismember(interpretation,{'impulsion','echelon','suite'}),'Type de suite Z inconnu.');
 [entered,info]=optionsEnonce(input);
 raw=regexprep(entered,'\s+','');
 assert(ismember(operation,{'Directe','Inverse'}),'Cette opération ne relève pas du calcul des transformées directe et inverse.');
 explicitH=~isempty(regexp(raw,'^H\(z\)=|^h\[n\]=','once'));
-raw=regexprep(raw,'^(?:[XHY]\(z\)|[xhy]\[n\])=','');
+name='X'; seq='x';
+if strcmp(interpretation,'echelon')
+    name='S'; seq='s';
+elseif strcmp(interpretation,'impulsion') && explicitH
+    name='H'; seq='h';
+elseif strcmp(interpretation,'suite') && ~isempty(regexp(raw,'^Y\(z\)=|^y\[n\]=','once'))
+    name='Y'; seq='y';
+end
+if ~strcmp(interpretation,'impulsion') && strcmp(operation,'Inverse')
+    entered=[name '(z)=' regexprep(entered,'^\s*[XHYS]\(z\)\s*=\s*','')];
+end
+raw=regexprep(raw,'^(?:[XHYS]\(z\)|[xhys]\[n\])=','');
 raw=normaliserZ(raw);
 raw=regexprep(raw,'\<q\>','(1/z)');
 raw=regexprep(raw,'\<[ij]\>','1i');
@@ -36,7 +49,8 @@ for condition=conditions
     if ~isempty(symvar(condition)), assumeAlso(condition); end
 end
 S=struct('X',[],'rows',{{}},'answers',{{}},'branches',[],'poles',[], ...
-    'zeros',[],'system',true,'copy','','copies',{{}},'n',-12:22,'maps',false);
+    'zeros',[],'system',~strcmp(interpretation,'suite'),'copy','','copies',{{}}, ...
+    'n',-12:22,'maps',false,'sequenceName',[seq '[n]']);
 if ~isempty(info.plotRange)
     bounds=str2double(split(info.plotRange,','));
     assert(numel(bounds)==2 && all(isfinite(bounds)) && ceil(bounds(1))<=floor(bounds(2)),'Intervalle d’indices invalide.');
@@ -52,29 +66,38 @@ end
 S.X=simplifyFraction(S.X);
 if ~isempty(conditions)
     S.rows=[{{'text','Conditions de l’énoncé'}} ...
-        cellfun(@(c) {'eq',latex(c)},num2cell(conditions),'UniformOutput',false) S.rows];
+        cellfun(@(c) {'eq',latexCalcul(c)},num2cell(conditions),'UniformOutput',false) S.rows];
 end
-[num,den]=numden(S.X);
+expressionCarte=S.X;
+if strcmp(interpretation,'echelon')
+    S.H=simplifyFraction((1-1/z)*S.X);
+    expressionCarte=S.H;
+end
+[num,den]=numden(expressionCarte);
 poles=sym([]);
+polesKnown=false;
 try
     poles=polynomialZeros(den,z); zerosZ=sym([]);
+    polesKnown=true;
     if ~isequal(num,sym(0)), zerosZ=polynomialZeros(num,z); end
     S.maps=isempty(symvar([poles(:);zerosZ(:)]));
-    if S.maps, S.poles=double(poles); S.zeros=double(zerosZ); end
+    if S.maps
+        S.poles=double(poles); S.zeros=double(zerosZ);
+        S.coordonnees={zerosZ,poles};
+    end
     poleLabel=rootLabel(poles); zeroLabel=rootLabel(zerosZ);
     if isequal(num,sym(0)), zeroLabel='\mathrm{tout}\ z'; end
 catch
     poleLabel='\mathrm{indetermines}'; zeroLabel=poleLabel;
     exponent=symvar(den);
     exponent=exponent(~ismember(exponent,z));
-    if isscalar(exponent) && isAlways(S.X==z^exponent-z^(-exponent),'Unknown','false')
-        power=latex(exponent);
+    if isscalar(exponent) && isAlways(expressionCarte==z^exponent-z^(-exponent),'Unknown','false')
+        power=latexCalcul(exponent);
         poleLabel=['0\quad (m=' power ')'];
         zeroLabel=['e^{j\pi k/' power '},\ k=0,\ldots,2' power '-1\quad(m=1)'];
     end
 end
-name='X'; seq='x'; if explicitH, name='H'; seq='h'; end
-formula=[name '(z)=' latex(S.X)];
+formula=[name '(z)=' latexCalcul(S.X)];
 rootsInfo={['\mathrm{P\hat{o}les}\quad ' poleLabel],['\mathrm{Z\acute{e}ros}\quad ' zeroLabel]};
 if strcmp(operation,'Directe')
     S.answers=[{formula} S.branches.alternatives];
@@ -86,7 +109,15 @@ if strcmp(operation,'Directe') && S.branches.conventionSinus
     S.answers=[S.answers {'\mathrm{Avec}\ u[n]\ \mathrm{selon\ le\ corrig\acute{e}}', ...
         '\mathrm{Sur\ tous\ les\ entiers,\ sinuso\ddot{\i}de\ non\ nulle:}\quad\mathrm{RdC}=\varnothing'}];
 end
-S.answers=[S.answers {'\mathrm{Analyse\ LTI}\quad X(z)=H(z)'} rootsInfo];
+switch interpretation
+    case 'impulsion'
+        S.answers=[S.answers {'\mathrm{Analyse\ LTI}\quad X(z)=H(z)'}];
+    case 'echelon'
+        S.answers=[S.answers {'\mathrm{Analyse\ LTI}\quad H(z)=(1-z^{-1})S(z)', ...
+            ['H(z)=' latexCalcul(S.H)]}];
+        S.rocCarte=cell(1,numel(S.branches));
+end
+S.answers=[S.answers rootsInfo];
 if strcmp(operation,'Inverse')
     [initial,displayName]=latexSaisieZ(entered,name);
     S.rows{end+1}={'eq',[displayName '=' initial]};
@@ -96,9 +127,14 @@ if strcmp(operation,'Inverse')
 else
     displayName=[name '(z)'];
 end
-shownNum=latex(num); shownDen=latex(den);
+if strcmp(interpretation,'echelon')
+    S.rows{end+1}={'text','La réponse à l’échelon est celle du système au repos initial soumis à u[n].'};
+    S.rows{end+1}={'eq','h[n]=s[n]-s[n-1]\quad\Longleftrightarrow\quad H(z)=(1-z^{-1})S(z)'};
+    displayName='H(z)';
+end
+shownNum=latexCalcul(num); shownDen=latexCalcul(den);
 if startsWith(shownDen,'-')
-    shownNum=latex(-num); shownDen=latex(-den);
+    shownNum=latexCalcul(-num); shownDen=latexCalcul(-den);
 end
 S.rows{end+1}={'eq',[displayName '=\frac{' shownNum '}{' shownDen '}']};
 if isequal(num,sym(0))
@@ -113,14 +149,13 @@ if strcmp(operation,'Inverse')
     % La saisie et les paramètres sont déjà affichés avec les pôles et les zéros.
     S.rows=[S.rows inverseRows(1) inverseRows(openingCount:end)];
 end
-% Un dénominateur monomial correspond à un polynôme de Laurent.
-if ~has(simplifyFraction(z*diff(den,z)/den),z)
+if S.system && ~has(simplifyFraction(z*diff(den,z)/den),z)
     S.answers{end+1}='\mathrm{FIR}';
     S.rows{end+1}={'text','FIR. Le dénominateur réduit est un monôme. Les seuls pôles éventuels sont à l’origine, et la réponse impulsionnelle a une durée finie.'};
-elseif any(isAlways(poles~=0,'Unknown','false'))
+elseif S.system && any(isAlways(poles~=0,'Unknown','false'))
     S.answers{end+1}='\mathrm{IIR}';
     S.rows{end+1}={'text','IIR. La fonction réduite possède au moins un pôle non nul, ce qui donne une réponse impulsionnelle de durée infinie.'};
-else
+elseif S.system
     S.answers{end+1}='\mathrm{FIR/IIR\ selon\ les\ param\grave{e}tres}';
     S.rows{end+1}={'text','Le type dépend des paramètres. Après simplification, un pôle non nul donne IIR. Sinon, la réponse est FIR.'};
 end
@@ -137,8 +172,26 @@ for k=1:numel(S.branches)
     else
         S.rows{end+1}={'eq',formula};
     end
+    rd=['\mathrm{RdC}\quad ' b.displayLabel];
+    if strcmp(interpretation,'echelon')
+        rd=['\mathrm{RdC\ de}\ S(z)\quad ' b.displayLabel];
+    end
+    S.answers{end+1}=rd;
+    S.rows{end+1}={'eq',rd};
+    if ~S.system, continue; end
+    if strcmp(interpretation,'echelon')
+        [b,note]=rocReponseEchelon(b,S.H,poles,polesKnown,z);
+        S.rocCarte{k}=b;
+        if isempty(b)
+            S.answers{end+1}='\mathrm{RdC\ de}\ H(z)\ \mathrm{ind\acute{e}termin\acute{e}e}';
+            S.rows{end+1}={'text',note};
+            continue
+        end
+        rd=['\mathrm{RdC\ de}\ H(z)\quad ' b.displayLabel];
+        S.answers{end+1}=rd;
+        S.rows{end+1}={'eq',rd};
+    end
     lo=b.limits(1); hi=b.limits(2);
-    rd=['\mathrm{RdC}\quad ' b.label];
     if b.includesInfinity
         causal='\mathrm{Causal}\quad h[n]=0\ \mathrm{pour}\ n<0\quad(\infty\in\mathrm{RdC})';
         test='\max_k|p_k|<1';
@@ -166,7 +219,7 @@ for k=1:numel(S.branches)
         verdict='\mathrm{Stabilit\acute{e}\ ind\acute{e}termin\acute{e}e}';
         justification=['\mathrm{Stable\ si}\ ' test '\quad\mathrm{et\ instable\ sinon}'];
     end
-    lines={rd,causal,verdict};
+    lines={causal,verdict};
     S.answers=[S.answers lines];
     details=[lines {justification}];
     if ~strcmp(poleLabel,'\varnothing')
@@ -175,6 +228,32 @@ for k=1:numel(S.branches)
     S.rows=[S.rows cellfun(@(x) {'eq',x},details,'UniformOutput',false)];
 end
 S.copy=S.copies{1};
+end
+
+function [B,note]=rocReponseEchelon(step,H,poles,polesKnown,z)
+% La différence finie ne peut supprimer un pôle non nul qu’en z=1.
+B=[]; note='';
+lo=step.limits(1); hi=step.limits(2);
+if isAlways(hi<=1,'Unknown','false')
+    note='Cette branche ne correspond pas à une réponse à l’échelon causal u[n].';
+    return
+end
+if isAlways(lo==1,'Unknown','false')
+    radii=simplify(abs(poles));
+    inside=isAlways(radii<=1,'Unknown','false');
+    outside=isAlways(radii>1,'Unknown','false');
+    % Un autre pôle sur le cercle unité conserverait cette frontière.
+    if any(isAlways(radii==1,'Unknown','false'))
+        lo=sym(1);
+    elseif polesKnown && all(inside | outside)
+        lo=max([sym(0) reshape(radii(inside),1,[])]);
+    else
+        note='La borne intérieure après la différence finie dépend des pôles de H(z). Préciser les paramètres pour la déterminer.';
+        return
+    end
+end
+zero=isequal(lo,sym(0)) && isAlways(abs(limit(H,z,0,'right'))<inf,'Unknown','false');
+B=brancheZ(lo,hi,zero,step.includesInfinity);
 end
 
 function r=polynomialZeros(P,z)
@@ -200,7 +279,8 @@ function label=rootLabel(values)
 uniqueValues=unique(values); pieces=cell(1,numel(uniqueValues));
 for k=1:numel(uniqueValues)
     v=uniqueValues(k);
-    pieces{k}=[latex(v) '\ (m=' num2str(nnz(isAlways(values==v,'Unknown','false'))) ')'];
+    pieces{k}=latexCalcul(v);
+    pieces{k}=[pieces{k} '\ {(m=' num2str(nnz(isAlways(values==v,'Unknown','false'))) ')}'];
 end
 label=strjoin(pieces,',\\quad ');
 if isempty(label), label='\varnothing'; end

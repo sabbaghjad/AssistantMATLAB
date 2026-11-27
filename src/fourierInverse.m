@@ -47,22 +47,22 @@ for k=1:numel(parts)
             error('Utiliser des rectangles ou triangles non modulés, ou un sinc éventuellement au carré.');
         end
         A=tr.amp; B=tr.width; center=tr.center;
-        params={['A=' latex(A)]};
+        params={['A=' latexCalcul(A)]};
         if strcmp(tr.shape,'sinc')
             if squared
                 title='Triangle'; tau=4*B;
                 y=A*max(1-2*abs(t)/tau,0)/ (2*B);
-                pieces{k}=[latex(A/(2*B)) '\Lambda_{' latex(tau) '}(t)'];
+                pieces{k}=[latexCalcul(A/(2*B)) '\Lambda_{' latexCalcul(tau) '}(t)'];
                 copyPieces{k}=sprintf('%s*trian(t,%s)',char(A/(2*B)),char(tau));
             else
                 title='Rectangle'; tau=2*B;
                 y=A*rect(t,tau)/(2*B);
-                pieces{k}=[latex(A/(2*B)) '\Pi_{' latex(tau) '}(t)'];
+                pieces{k}=[latexCalcul(A/(2*B)) '\Pi_{' latexCalcul(tau) '}(t)'];
                 copyPieces{k}=sprintf('%s*rect(t,%s)',char(A/(2*B)),char(tau));
             end
             F=A*cardinal(B*w)^(1+squared);
             refs={paireFourier(title)};
-            params{end+1}=['\tau=' latex(tau)];
+            params{end+1}=['\tau=' latexCalcul(tau)];
         else
             power=1+strcmp(tr.shape,'trian');
             if power==1
@@ -74,32 +74,32 @@ for k=1:numel(parts)
             spectralEdges=[spectralEdges center-B/2 center+B/2]; %#ok<AGROW>
             y=gain*cardinal(scale*t)^power*exp(j*center*t);
             suffix=''; if power==2, suffix='^2'; end
-            pieces{k}=[latex(gain) '\,\mathrm{sinc}' suffix '\left(' latex(scale) 't\right)'];
+            pieces{k}=[latexCalcul(gain) '\,\mathrm{sinc}' suffix '\left(' latexCalcul(scale) 't\right)'];
             copyPieces{k}=sprintf('(%s)*sinc((%s)*t)',char(gain),char(scale));
             if power==2, copyPieces{k}=[copyPieces{k} '^2']; end
             if power==1, refs={paireFourier('Sinc')};
             else, refs={paireFourier('Triangle'),paireFourier('Dualité')}; end
             if power==1
-                params{end+1}=['\omega_b=' latex(B) ',\quad\omega_0=' latex(center)];
+                params{end+1}=['\omega_b=' latexCalcul(B) ',\quad\omega_0=' latexCalcul(center)];
             else
-                params{end+1}=['\tau=' latex(B) ',\quad\omega_0=' latex(center)];
+                params{end+1}=['\tau=' latexCalcul(B) ',\quad\omega_0=' latexCalcul(center)];
             end
             if ~isequal(center,sym(0))
                 title=[title ' · Modulation']; refs{end+1}=paireFourier('Modulation');
-                pieces{k}=[pieces{k} 'e^{j(' latex(center) ')t}'];
+                pieces{k}=[pieces{k} 'e^{j(' latexCalcul(center) ')t}'];
                 copyPieces{k}=[copyPieces{k} sprintf('*exp(1i*(%s)*t)',char(center))];
             end
         end
         x=x+y; X=X+F;
     else
-        F=str2sym(regexprep(input,'\<delta\(','dirac('));
+        F=expressionRationnelleZ(regexprep(input,'\<delta\(','dirac('));
         F=subs(F,sym('omega'),w);
         for parameter=parameters
             p=split(string(parameter{1}),'=');
             if numel(p)~=2 || ismember(strtrim(p(1)),["w","omega","t","i","j","pi"])
                 error('Paramètre attendu sous la forme a=2.');
             end
-            F=subs(F,str2sym(strtrim(p(1))),str2sym(strtrim(p(2))));
+            F=subs(F,expressionRationnelleZ(strtrim(p(1))),expressionRationnelleZ(strtrim(p(2))));
         end
         if has(F,sym('t')), error('Saisir un spectre en fonction de w.'); end
         nodes=findSymType(F,'dirac');
@@ -122,7 +122,7 @@ for k=1:numel(parts)
             freqNodes(end+1,:)=[center weight];
             title='Exponentielle complexe'; refs={paireFourier(title)};
             y=weight/twoPi*exp(j*center*t);
-            params={['\omega_0=' latex(center) ',\quad A=' latex(weight)]};
+            params={['\omega_0=' latexCalcul(center) ',\quad A=' latexCalcul(weight)]};
         elseif ~has(F,w)
             title='Dirac'; refs={paireFourier(title)};
             timeNodes(end+1,:)=[sym(0) F];
@@ -152,11 +152,11 @@ for k=1:numel(parts)
                 a=-a; A=(-1)^n*A; v=-t;
             end
             y=A*v^(n-1)*exp(-a*v)*heaviside(v);
-            params={['A=' latex(A) ',\quad a=' latex(a) ',\quad a>0']};
+            params={['A=' latexCalcul(A) ',\quad a=' latexCalcul(a) ',\quad a>0']};
             X=X+F;
         end
         if isempty(timeNodes) || isempty(findSymType(y,'dirac')), x=x+y; end
-        pieces{k}=latex(y);
+        pieces{k}=latexCalcul(y);
         copyPieces{k}=strrep(char(y),'heaviside(','u(');
     end
     label='x(t)';

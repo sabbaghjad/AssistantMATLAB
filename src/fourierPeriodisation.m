@@ -45,15 +45,15 @@ else
 end
 data.time=[t;real(samples)]; data.spectrum=[w;abs(X)*(2*pi/T)]; data.discrete=true;
 if any(abs(imag(samples))>1e-12), data.time(3,:)=imag(samples); end
-period=['T=' latex(sym(T))];
+period=['T=' latexCalcul(sym(T))];
 formula='X(\omega)=2\pi\sum_{n=-\infty}^{\infty}F_n\delta(\omega-n\omega_0)';
-arg=['\left(' latex(w0) 'n\right)'];
+arg=['\left(' latexCalcul(w0) 'n\right)'];
 if spectral
-    arg=['\left(' latex(w0/sym(scale)) 'n\right)'];
-    gain=latex(sym(a)/(abs(sym(scale))*sym(T)));
+    arg=['\left(' latexCalcul(w0/sym(scale)) 'n\right)'];
+    gain=latexCalcul(sym(a)/(abs(sym(scale))*sym(T)));
     phase=''; if c~=0, phase=phaseExponentielle(w0*sym(c)/sym(scale),'n'); end
 else
-    gain=latex(1/sym(T)); phase='';
+    gain=latexCalcul(1/sym(T)); phase='';
 end
 fn=['F_n=' gain phase '\left[' strrep(base,'\omega',arg) '\right]'];
 if spectral
@@ -61,7 +61,7 @@ if spectral
     shapeFormula=latexFenetre(sol,true);
     fn=['F_n=' gain phase '\left[' strrep(shapeFormula,'t-', [arg '-']) '\right]'];
 end
-rows={{'title','1. Période et pulsation'},{'eq','\omega_0=\frac{2\pi}{T}'},{'eq',[period ',\quad\omega_0=' latex(w0)]}, ...
+rows={{'title','1. Période et pulsation'},{'eq','\omega_0=\frac{2\pi}{T}'},{'eq',[period ',\quad\omega_0=' latexCalcul(w0)]}, ...
     {'title','Signal périodique'},{'eq',paireFourier('Signal périodique')},{'eq','F_n=\frac{1}{T}X_{\rm motif}(n\omega_0)'},{'eq',fn}, ...
     {'title','3. Spectre du signal périodique'},{'eq',formula}};
 if ~spectral

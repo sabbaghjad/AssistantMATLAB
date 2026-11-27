@@ -11,21 +11,21 @@ if (isempty(m) && isempty(triangle)) || numel(parts)>2
     error('Saisir sinc(t) ou omega0*sinc(omega0*t)^2. Pour comparer, ajouter ; r=4,1,2.');
 end
 A=sym(1); B=sym(1);
-if ~isempty(m) && ~isempty(m.gain), A=str2sym(m.gain(1:end-1)); end
-if ~isempty(m) && ~isempty(m.scale), B=str2sym(m.scale(1:end-1)); end
+if ~isempty(m) && ~isempty(m.gain), A=expressionRationnelleZ(m.gain(1:end-1)); end
+if ~isempty(m) && ~isempty(m.scale), B=expressionRationnelleZ(m.scale(1:end-1)); end
 if isAlways(B<=0,'Unknown','false') || isAlways(A==0,'Unknown','false')
     error('Le signal étudié doit avoir une échelle strictement positive et une amplitude non nulle.');
 end
 squared=endsWith(parts(1),'^2');
 if ~isempty(triangle)
-    B=simplify(str2sym(triangle{2})/4);
-    A=simplify(str2sym(triangle{1})*B/sym(pi));
+    B=simplify(expressionRationnelleZ(triangle{2})/4);
+    A=simplify(expressionRationnelleZ(triangle{1})*B/sym(pi));
     squared=true;
 end
 if ~squared && ~strcmp(operation,'Énergie par Parseval')
     error('Pour cette opération, saisir un sinus cardinal au carré.');
 end
-notation=@(value) strtrim(strrep(latex(value),'\omega _{0}','\omega_0'));
+notation=@(value) strtrim(strrep(latexCalcul(value),'\omega _{0}','\omega_0'));
 b=notation(B);
 peak=notation(simplify(A*sym(pi)/B));
 symbol='E_x';
@@ -70,7 +70,7 @@ end
 if strcmp(operation,'Restitution'), ratios=[4 2]; else, ratios=[4 1 2]; end
 if ~isempty(replica)
     rate=regexprep(replica{2},'(\d)(wo|w0|omega0)\>','$1*$2');
-    rate=str2sym(rate);
+    rate=expressionRationnelleZ(rate);
     rate=subs(rate,[sym('wo') sym('w0') sym('omega0')],[B B B]);
     relative=simplify(rate/B);
     if ~isempty(symvar(relative))
@@ -94,7 +94,7 @@ else
         {'eq',['\omega_k=k\omega_e,\quad |\omega-\omega_k|\leq ' width(2)]}};
 end
 for ratio=ratios
-    n=num2str(ratio,'%.12g');
+    n=texteCalcul(sym(ratio,'r'));
     rows{end+1}={'title',['Rapport ' n]};
     samplingRate=notation(sym(ratio)*B);
     rows{end+1}={'eq',['\omega_e=' samplingRate ',\quad\omega_k=k\left(' samplingRate '\right)']};
@@ -111,7 +111,7 @@ for ratio=ratios
             rows{end+1}={'eq',['x_r(t)=\frac{1}{T_e}\,' notation(A) '\operatorname{sinc}^{2}(' b 't)']};
             rows{end+1}={'text','Le signal d’origine est restitué à un facteur 1/Te près.'};
         elseif ismember(ratio,[1 2])
-            height=latex(simplify((2*A*sym(pi)/B)/sym(ratio)));
+            height=latexCalcul(simplify((2*A*sym(pi)/B)/sym(ratio)));
             cutoff=notation(sym(ratio)*B/2);
             rows{end+1}={'text','Dans la bande du filtre, la somme des copies est constante. On obtient une porte. La paire porte–sinc donne le signal restitué.'};
             rows{end+1}={'eq',['X_r(\omega)=\frac{' height '}{T_e}\Pi_{\omega_e}(\omega)']};
@@ -122,7 +122,7 @@ for ratio=ratios
         idx=find(cellfun(@(row) strcmp(row{1},'eq') && startsWith(row{2},'x_r(t)='),rows),1,'last');
         answers{end+1}=[rows{idx}{2} ',\qquad \omega_e=' samplingRate]; %#ok<AGROW>
     elseif ismember(ratio,[1 2])
-        height=latex(simplify((2*A*sym(pi)/B)/sym(ratio)));
+        height=latexCalcul(simplify((2*A*sym(pi)/B)/sym(ratio)));
         rows{end+1}={'eq',['X_e(\omega)=\frac{' height '}{T_e}']};
     end
     w=linspace(-3,3,1801)*ratio;

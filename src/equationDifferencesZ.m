@@ -40,22 +40,24 @@ for k=1:order
     correction=sum(initial(1:k).*q.^(k-(1:k)));
     history=history+coefficients(k+1)*correction;
     rows{end+1}={'eq',[shift '\longmapsto q^{' num2str(k) '}Y(z)+' strjoin(symbols,'+') ...
-        '=q^{' num2str(k) '}Y(z)+\left(' latex(expand(correction)) '\right)']};
+        '=q^{' num2str(k) '}Y(z)+\left(' latexCalcul(expand(correction)) '\right)']};
 end
 if order>0
-    conditions=arrayfun(@(j)['y[-' num2str(j) ']=' latex(initial(j))],1:order,'UniformOutput',false);
+    conditions=arrayfun(@(j)['y[-' num2str(j) ']=' latexCalcul(initial(j))],1:order,'UniformOutput',false);
     rows=[rows(1:3) {{'eq',strjoin(conditions,',\\quad ')}} rows(4:end)];
 end
 Yq=simplifyFraction((U-history)/A);
 Y=subs(Yq,q,1/z);
 rows=[rows {{'title','Transformée de l’excitation'}} excitationRows ...
-    {{'eq',['U(z)=' latex(U)]}, {'title','Isolement de Y(z)'}, ...
-    {'eq',['\left(' latex(A) '\right)Y(z)+\left(' latex(expand(history)) '\right)=' latex(U)]}, ...
-    {'eq',['Y(z)=\frac{' latex(expand(U-history)) '}{' latex(A) '}=' latex(Yq)]}}];
+    {{'eq',['U(z)=' latexCalcul(U)]}, {'title','Isolement de Y(z)'}, ...
+    {'eq',['\left(' latexCalcul(A) '\right)Y(z)+\left(' latexCalcul(expand(history)) '\right)=' latexCalcul(U)]}, ...
+    {'eq',['Y(z)=\frac{' latexCalcul(expand(U-history)) '}{' latexCalcul(A) '}=' latexCalcul(Yq)]}}];
 [invRows,solution]=inverseZ(Y,excitationInfo,true);
 answer=['y[n]=' solution.formula ',\quad n\ge 0'];
 rows=[rows invRows {{'title','Solution pour n ≥ 0'}, {'eq',answer}}];
-S=struct('Y',Y,'rows',{rows},'answers',{{answer,['Y(z)=' latex(Yq) ',\quad q=z^{-1}']}}, ...
+answers={answer};
+answers{end+1}=['Y(z)=' latexCalcul(Yq) ',\quad q=z^{-1}'];
+S=struct('Y',Y,'rows',{rows},'answers',{answers}, ...
     'copy',['y[n]=' solution.copy],'branches',solution,'n',0:12, ...
     'sequenceName','y[n]');
 if ~isempty(info.plotRange)

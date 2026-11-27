@@ -22,7 +22,7 @@ if numel(parts)==2
     requireDecay(a);
     base=C*exp(-a*t)*heaviside(t);
     steps=etapeCalcul('Exponentielles causales',{paireFourier('Exponentielles causales')}, ...
-        {['C=' latex(C) ',\quad a=' latex(a)]},{['X(\omega)=' latex(F) ',\quad x(t)=' latex(base)]});
+        {['C=' latexCalcul(C) ',\quad a=' latexCalcul(a)]},{['X(\omega)=' latexCalcul(F) ',\quad x(t)=' latexCalcul(base)]});
     params={};
     op=char(parts(1));
     if strcmp(op,'t*x(t)')
@@ -39,11 +39,11 @@ if numel(parts)==2
         if ~isempty(m)
             b=linearRate(parse(m{1})); requireDecay(a-b);
             x=C*exp(-(a-b)*t)*heaviside(t); X=C/(a-b+j*omega);
-            params={['b=' latex(b)]};
+            params={['b=' latexCalcul(b)]};
             rule='Amortissement'; formula='Y(\omega)=\frac{C}{a-b+j\omega},\quad y(t)=e^{bt}x(t)';
         elseif ~isempty(c)
             b=linearRate(parse(c{1})); x=base*cos(b*t); X=(subs(F,omega,omega-b)+subs(F,omega,omega+b))/2;
-            params={['b=' latex(b)]};
+            params={['b=' latexCalcul(b)]};
             rule='Modulation par cosinus'; formula='Y(\omega)=\frac{X(\omega-b)+X(\omega+b)}{2}';
         elseif ~isempty(d)
             n=str2double(d{1}); if n>12, error('Ordre pris en charge : 0 à 12.'); end
@@ -53,7 +53,7 @@ if numel(parts)==2
             v=parse(z{1}); b=diff(v,t); c0=subs(v,t,0);
             if has(b,t) || isequal(b,sym(0)), error('Argument affine non constant requis.'); end
             x=subs(base,t,v); X=exp(j*omega*c0/b)*subs(F,omega,omega/b)/abs(b);
-            params={['b=' latex(b) ',\quad t_0=-\frac{c}{b}=' latex(-c0/b)]};
+            params={['b=' latexCalcul(b) ',\quad t_0=-\frac{c}{b}=' latexCalcul(-c0/b)]};
             rule='Changement d’échelle et décalage'; formula='x(b(t-t_0))\longleftrightarrow\frac{e^{-j\omega t_0}}{|b|}X\left(\frac{\omega}{b}\right)';
         else
             error('Opération sur x(t) non reconnue.');
@@ -68,7 +68,7 @@ if numel(parts)==2
         case 'Produit de deux exponentielles causales', rule='Exponentielles causales'; ref=paireFourier(rule);
         otherwise, ref=paireFourier(rule);
     end
-    steps=[steps etapeCalcul(rule,{ref,formula},params,{['Y(\omega)=' latex(simplify(X))]})];
+    steps=[steps etapeCalcul(rule,{ref,formula},params,{['Y(\omega)=' latexCalcul(simplify(X))]})];
     return
 end
 x=parse(char(parts(1))); X=sym(0);
@@ -116,10 +116,10 @@ for k=1:numel(terms)
     end
     X=X+Y;
     if ~isempty(node)
-        params={['A=' latex(A) ',\quad t_0=' latex(c)]};
+        params={['A=' latexCalcul(A) ',\quad t_0=' latexCalcul(c)]};
     else
-        params={['A=' latex(A) ',\quad a=' latex(a)]};
-        if ~isempty(cosine), params{end+1}=['\omega_0=' latex(b)]; end
+        params={['A=' latexCalcul(A) ',\quad a=' latexCalcul(a)]};
+        if ~isempty(cosine), params{end+1}=['\omega_0=' latexCalcul(b)]; end
     end
     switch rule
         case 'Dirac et décalage', rule='Dirac décalé'; refs={paireFourier(rule)};
@@ -129,19 +129,19 @@ for k=1:numel(terms)
             rule='Exponentielles causales'; refs={paireFourier(rule)};
             if direction==-1, rule='Inversion'; refs=[{paireFourier(rule)} refs]; end
     end
-    steps=[steps etapeCalcul(rule,[refs {formula}],params,{['\mathcal{F}\{' latex(q) '\}=' latex(Y)]})]; %#ok<AGROW>
+    steps=[steps etapeCalcul(rule,[refs {formula}],params,{['\mathcal{F}\{' latexCalcul(q) '\}=' latexCalcul(Y)]})]; %#ok<AGROW>
 end
 if numel(terms)>1
     steps=[etapeCalcul('Linéarité',{paireFourier('Linéarité')},{},{}) steps];
 end
 
     function value=parse(input)
-        value=str2sym(input);
+        value=expressionRationnelleZ(input);
         value=subs(value,[sym('t') sym('omega')],[t omega]);
         for ii=1:numel(known)
             p=regexp(known{ii},'^\s*([A-Za-z]\w*)\s*=\s*(.+)$','tokens','once');
             if isempty(p) || ismember(p{1},{'t','omega','pi'}), error('Utiliser un paramètre de la forme a=3.'); end
-            b=str2sym(p{2});
+            b=expressionRationnelleZ(p{2});
             if ~isempty(symvar(b)) || ~isfinite(double(b)) || ~isreal(double(b)), error('Valeur réelle finie requise.'); end
             value=subs(value,sym(p{1}),b);
         end
@@ -152,6 +152,6 @@ end
     end
     function requireDecay(a0)
         if isempty(symvar(a0)) && ~(real(double(a0))>0), error('La partie réelle du taux de décroissance doit être positive.'); end
-        conditions{end+1}=['\operatorname{Re}\left(' latex(a0) '\right)>0'];
+        conditions{end+1}=['\operatorname{Re}\left(' latexCalcul(a0) '\right)>0'];
     end
 end

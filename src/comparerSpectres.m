@@ -34,7 +34,7 @@ for k=1:numel(parts)
     if ~isempty(setdiff(symvar(expr),w))
         error('Définir chaque spectre en fonction de w, par exemple X(w)=sin(w).');
     end
-    rows=[rows etapeCalcul(label,{},{},{['S_{' num2str(k) '}(\omega)=' latex(subs(expr,w,sym('omega','real')))]})]; %#ok<AGROW>
+    rows=[rows etapeCalcul(label,{},{},{['S_{' num2str(k) '}(\omega)=' latexCalcul(subs(expr,w,sym('omega','real')))]})]; %#ok<AGROW>
     f=matlabFunction(expr,'Vars',w);
     extent=linspace(-10,10,1801);
     values=arrayfun(f,extent);

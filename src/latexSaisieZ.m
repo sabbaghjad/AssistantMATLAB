@@ -1,7 +1,7 @@
 function [formula,name]=latexSaisieZ(entered,defaultName)
 % Composer la saisie sans simplifier ni réordonner ses termes.
 entered=regexprep(entered,'\s+','');
-label=regexp(entered,'^([XHY]\(z\))=','tokens','once');
+label=regexp(entered,'^([XHYS]\(z\))=','tokens','once');
 if isempty(label)
     name=[defaultName '(z)'];
 else

@@ -28,11 +28,11 @@ for k=1:numel(choix)
     switch nom
         case 'Directe I'
             detail={['y[n]=\sum_{k=0}^{M}b_k x[n-k]-\sum_{k=1}^{N}a_k y[n-k]'], ...
-                ['b=' latex(sections.b) ',\quad a=' latex(sections.a)]};
+                ['b=' latexCalcul(sections.b) ',\quad a=' latexCalcul(sections.a)]};
         case 'Directe II'
             detail={['w[n]=x[n]-\sum_{k=1}^{N}a_k w[n-k]'], ...
                 ['y[n]=\sum_{k=0}^{M}b_k w[n-k]'], ...
-                ['b=' latex(sections.b) ',\quad a=' latex(sections.a)]};
+                ['b=' latexCalcul(sections.b) ',\quad a=' latexCalcul(sections.a)]};
         case 'Cascade'
             assert(isempty(setdiff(symvar([A B]),q)), ...
                 'Pour factoriser en cascade, donner les valeurs des coefficients avec param=nom=valeur.');
@@ -46,7 +46,7 @@ for k=1:numel(choix)
     end
     pieces=cell(1,numel(sections));
     for i=1:numel(sections)
-        pieces{i}=['\frac{' latex(sections(i).B) '}{' latex(sections(i).A) '}'];
+        pieces{i}=['\frac{' latexCalcul(sections(i).B) '}{' latexCalcul(sections(i).A) '}'];
         if numel(sections)>1
             detail{end+1}=['H_{' num2str(i) '}(q)=' pieces{i}]; %#ok<AGROW>
         end
@@ -56,7 +56,7 @@ for k=1:numel(choix)
     elseif strcmp(nom,'Parallèle')
         formula=['H(z)=' strjoin(pieces,'+')];
     else
-        formula=['H(z)=' latex(B/A)];
+        formula=['H(z)=' latexCalcul(B/A)];
     end
     formes(k)=struct('nom',nom,'sections',sections,'formule',formula,'detail',{detail});
 end

@@ -38,38 +38,30 @@ components={}; rebuilt=sym(0);
 for k=1:numel(P)
     term=A(k)/(1-P(k)*q)^M(k);
     rebuilt=rebuilt+term;
-    denominator=['1-(' latex(P(k)) ')z^{-1}'];
-    if M(k)>1, denominator=['(' denominator ')^{' num2str(M(k)) '}']; end
-    components{end+1}=['\frac{' latex(A(k)) '}{' denominator '}'];
+    components{end+1}=latexPartialTerm(A(k),P(k),M(k));
 end
 for k=1:numel(weights)
-    term=weights(k)*q^delays(k); rebuilt=rebuilt+term; components{end+1}=latex(subs(term,q,1/z));
+    term=weights(k)*q^delays(k); rebuilt=rebuilt+term;
+    components{end+1}=latexCalcul(subs(term,q,1/z));
 end
 assert(isAlways(simplifyFraction(rebuilt-N/D)==0),'Décomposition exacte incomplète.');
-displayPoles=simplify(P);
-residueScale=sym(1);
-if numel(P)==2 && all(M==1) && isempty(symvar(displayPoles)) && ...
-        all(isAlways(imag(displayPoles)==0,'Unknown','false'))
-    % Un écart irrationnel permet d’afficher les résidus sur le même dénominateur.
-    gap=simplify(abs(displayPoles(1)-displayPoles(2)));
-    if contains(latex(gap),'\sqrt'), residueScale=gap; end
-end
 if isempty(components), components={'0'}; end
 rows={{'text',intro}};
 if ~isempty(entered)
-    label=regexp(entered,'^\s*([XHY]\(z\))\s*=','tokens','once');
+    label=regexp(entered,'^\s*([XHYS]\(z\))\s*=','tokens','once');
     if isempty(label)
         entered=[name ' = ' entered];
     else
         name=label{1};
-        if strcmp(name,'H(z)'), sequence='h[n]'; end
+        if strcmp(name,'H(z)'), sequence='h[n]';
+        elseif strcmp(name,'S(z)'), sequence='s[n]'; end
     end
     rows{end+1}={'text',entered};
     if ~isempty(info.parameters)
         rows{end+1}={'text',['Avec ' strjoin(info.parameters,', ') '.']};
     end
 end
-rows{end+1}={'eq',[name '=' strjoin(components,'+')]};
+rows{end+1}={'eq',[name '=' strrep(strjoin(components,'+'),'+-','-')]};
 openingCount=numel(rows);
 radii=sort(unique(abs(P))); limits=[sym(0) radii(:).' sym(inf)];
 if ~isempty(symvar(radii))
@@ -94,7 +86,7 @@ for i=1:numel(limits)-1
     end
     if ~fits || ~matchBound(info.low,lo) || ~matchBound(info.high,hi), continue; end
     B=brancheZ(lo,hi,zero,infty);
-    rows{end+1}={'eq',B.label};
+    rows{end+1}={'eq',B.displayLabel};
     terms={}; copies={}; funcs={};
     for k=1:numel(P)
         p=P(k); a=A(k); m=M(k);
@@ -102,18 +94,18 @@ for i=1:numel(limits)-1
         else, gate='u[-n-1]'; index=16; poly=-prod(n+(1:m-1))/factorial(m-1); end
         displayWeight=a; displayPoly=poly;
         if ~right(k), displayWeight=-a; displayPoly=-poly; end
-        displayTerm=latexPoleTerm(displayWeight,displayPoly,displayPoles(k),gate,residueScale);
+        displayTerm=latexPoleTerm(displayWeight,displayPoly,p,gate);
         if isequal(p,sym(1)), index=index-2; end
         if m==2 && right(k), index=17; end
         if m==1 || index==17
-            rows=[rows etapeZ(index,{['a=' latex(p) ',\quad A=' latex(a)]}, ...
-                {['\frac{' latex(a) '}{(1-(' latex(p) ')z^{-1})^{' num2str(m) '}}\longleftrightarrow ' displayTerm]})];
+            rows=[rows etapeZ(index,{['a=' latexCalcul(p) ',\quad A=' latexCalcul(a)]}, ...
+                {['\frac{' latexCalcul(a) '}{(1-(' latexCalcul(p) ')z^{-1})^{' num2str(m) '}}\longleftrightarrow ' displayTerm]})];
         else
             prev=1/(1-p/z);
-            rows=[rows etapeZ(index,{['a=' latex(p)]},{latex(prev)})];
+            rows=[rows etapeZ(index,{['a=' latexCalcul(p)]},{latexCalcul(prev)})];
             for j=2:m
-                rows=[rows etapeZ(7,{['X(z)=' latex(prev)]}, ...
-                    {['X(z)-\frac{z}{' num2str(j-1) '}\frac{dX(z)}{dz}=' latex(1/(1-p/z)^j)]})];
+                rows=[rows etapeZ(7,{['X(z)=' latexCalcul(prev)]}, ...
+                    {['X(z)-\frac{z}{' num2str(j-1) '}\frac{dX(z)}{dz}=' latexCalcul(1/(1-p/z)^j)]})];
                 prev=1/(1-p/z)^j;
             end
         end
@@ -125,8 +117,8 @@ for i=1:numel(limits)-1
         d=delays(k); w=weights(k);
         index=11; if d<0,index=12; elseif d==0,index=10; end
         arg=char(n-d);
-        terms{end+1}=[latex(w) '\delta[' latex(n-d) ']']; copies{end+1}=[char(w) '*delta[' arg ']'];
-        rows=[rows etapeZ(index,{['n_0=' num2str(abs(d)) ',\quad A=' latex(w)]},{[terms{end} '\longleftrightarrow ' latex(w*z^(-d))]})];
+        terms{end+1}=[latexCalcul(w) '\delta[' latexCalcul(n-d) ']']; copies{end+1}=[char(w) '*delta[' arg ']'];
+        rows=[rows etapeZ(index,{['n_0=' num2str(abs(d)) ',\quad A=' latexCalcul(w)]},{[terms{end} '\longleftrightarrow ' latexCalcul(w*z^(-d))]})];
         funcs{end+1}=@(v) double(w)*(v==d);
     end
     if isempty(terms), terms={'0'}; copies={'0'}; end
@@ -140,7 +132,7 @@ end
 assert(~isempty(branches),'Aucune RdC maximale compatible avec les bornes et le support indiqués.');
 end
 
-function term=latexPoleTerm(weight,poly,pole,gate,scale)
+function term=latexPoleTerm(weight,poly,pole,gate)
 % Composer chaque facteur séparément pour conserver le pôle comme base de la puissance.
 term='';
 if isAlways(imag(weight)==0 & real(weight)<0,'Unknown','false')
@@ -148,30 +140,38 @@ if isAlways(imag(weight)==0 & real(weight)<0,'Unknown','false')
     weight=-weight;
 end
 if ~isequal(weight,sym(1))
-    factor=latexQuotient(weight,scale);
+    factor=latexCalcul(weight);
     if ~startsWith(factor,'\frac') && ~isempty(regexp(factor,'[+-]','once'))
         factor=['\left(' factor '\right)'];
     end
     term=[term factor '\,'];
 end
 if ~isequal(poly,sym(1))
-    term=[term '\left(' latex(poly) '\right)\,'];
+    term=[term '\left(' latexCalcul(poly) '\right)\,'];
 end
 if ~isequal(pole,sym(1))
-    base=latexQuotient(pole,sym(1));
-    term=[term '\left(' base '\right)^{n}\,'];
+    term=[term '\left(' latexCalcul(pole) '\right)^{n}\,'];
 end
 term=[term gate];
 end
 
-function text=latexQuotient(value,scale)
-[num,den]=numden(simplify(value*scale));
-den=simplify(den*scale);
-if isequal(den,sym(1))
-    text=latex(num);
-else
-    text=['\frac{' latex(num) '}{' latex(den) '}'];
+function term=latexPartialTerm(weight,pole,power)
+sign='';
+if isAlways(imag(weight)==0 & real(weight)<0,'Unknown','false')
+    sign='-';
+    weight=-weight;
 end
+numerator=latexCalcul(weight);
+if isAlways(imag(pole)==0 & real(pole)<0,'Unknown','false')
+    denominator=['1+' latexCalcul(-pole) 'z^{-1}'];
+elseif isAlways(imag(pole)==0,'Unknown','false') || isequal(pole,sym(1))
+    if isequal(pole,sym(1)), denominator='1-z^{-1}';
+    else, denominator=['1-' latexCalcul(pole) 'z^{-1}']; end
+else
+    denominator=['1-(' latexCalcul(pole) ')z^{-1}'];
+end
+if power>1, denominator=['(' denominator ')^{' num2str(power) '}']; end
+term=[sign '\frac{' numerator '}{' denominator '}'];
 end
 
 function ok=matchBound(input,bound)

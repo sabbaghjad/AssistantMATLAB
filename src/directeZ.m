@@ -27,10 +27,10 @@ for k=1:numel(terms)
     assert(numel(regexp(t,'(?:u|delta)\['))<=1,'Développer la somme en termes avec un seul échelon ou Dirac chacun.');
     lo=sym(0); hi=sym(inf);
     if ~isempty(impulse)
-        arg=str2sym(impulse{1}); d=-subs(arg,n,0);
+        arg=expressionRationnelleZ(impulse{1}); d=-subs(arg,n,0);
         assert(isequal(simplify(arg-n+d),sym(0)),'Argument de Dirac attendu : n−n₀.');
         if isempty(symvar(d)), assert(isAlways(d==floor(d)),'Indice entier attendu.'); end
-        A=str2sym(regexprep(t,'delta\[[^\]]+\]','1')); A=subs(A,n,d);
+        A=expressionRationnelleZ(regexprep(t,'delta\[[^\]]+\]','1')); A=subs(A,n,d);
         id=11;
         if isAlways(d==0,'Unknown','false'), id=10;
         elseif isAlways(d<0,'Unknown','false') || ...
@@ -38,12 +38,12 @@ for k=1:numel(terms)
         F=A*z^(-d); idx=d; if id==12, idx=-d; end
         if ~isempty(symvar(d))
             symbolicDelay=true; excludesZero=excludesZero || id==11; excludesInfinity=excludesInfinity || id==12;
-            rows{end+1}={'eq',[latex(idx) '\in\{1,2,\ldots\}']};
+            rows{end+1}={'eq',[latexCalcul(idx) '\in\{1,2,\ldots\}']};
         end
-        rows=[rows etapeZ(id,{['n_0=' latex(idx) ',\quad A=' latex(A)]},{[latex(A) '\delta[' latex(n-d) ']\longleftrightarrow ' latex(F)]})]; %#ok<AGROW>
+        rows=[rows etapeZ(id,{['n_0=' latexCalcul(idx) ',\quad A=' latexCalcul(A)]},{[latexCalcul(A) '\delta[' latexCalcul(n-d) ']\longleftrightarrow ' latexCalcul(F)]})]; %#ok<AGROW>
         samples{k}=@(v) double(A).*(v==double(d));
     elseif ~isempty(absolute)
-        template=str2sym(regexprep(t,'abs\(n\)','radialIndex')); radial=sym('radialIndex');
+        template=expressionRationnelleZ(regexprep(t,'abs\(n\)','radialIndex')); radial=sym('radialIndex');
         amplitude=simplify(subs(template,radial,0));
         if isequal(amplitude,sym(0)), a=sym(0);
         else, a=simplify(subs(template,radial,1)/amplitude); end
@@ -56,24 +56,24 @@ for k=1:numel(terms)
             hi=1/abs(a);
             assert(~isAlways(lo>=hi,'Unknown','false'),'La suite bilatérale ne possède aucune RdC.');
             if ~isempty(symvar(a))
-                rows{end+1}={'eq',['0<|' latex(a) '|<1']};
+                rows{end+1}={'eq',['0<|' latexCalcul(a) '|<1']};
                 if ~isAlways(abs(a)>0,'Unknown','false')
                     rows{end+1}={'text','Cas particulier a=0 : la suite vaut un Dirac pondéré et sa RdC est tout le plan z.'};
-                    alternatives{end+1}=['\mathrm{Si}\ ' latex(a) '=0,\ \mathrm{le\ terme\ devient}\ ' latex(amplitude) '\delta[n]'];
+                    alternatives{end+1}=['\mathrm{Si}\ ' latexCalcul(a) '=0,\ \mathrm{le\ terme\ devient}\ ' latexCalcul(amplitude) '\delta[n]'];
                 end
                 if ~isAlways(abs(a)<1,'Unknown','false')
                     rows{end+1}={'text','Si |a| ≥ 1 et que l’amplitude est non nulle, la RdC est vide.'};
-                    alternatives{end+1}=['\mathrm{Si}\ |' latex(a) '|\ge 1\ \mathrm{et}\ ' latex(amplitude) '\ne 0,\ \mathrm{RdC}=\varnothing'];
+                    alternatives{end+1}=['\mathrm{Si}\ |' latexCalcul(a) '|\ge 1\ \mathrm{et}\ ' latexCalcul(amplitude) '\ne 0,\ \mathrm{RdC}=\varnothing'];
                 end
             end
             f=1/(1-a*q); g=-1/(1-q/a); F=f+g;
-            rows{end+1}={'eq',['(' latex(a) ')^{|n|}=(' latex(a) ')^nu[n]+(' latex(1/a) ')^nu[-n-1]']};
-            rows=[rows etapeZ(15,{['a=' latex(a)]},{['(' latex(a) ')^nu[n]\longleftrightarrow ' latex(f)]}) ...
-                etapeZ(16,{['a=' latex(1/a)]},{['(' latex(1/a) ')^nu[-n-1]\longleftrightarrow -(' latex(-g) ')=' latex(g)]}) ...
-                etapeZ(1,{'a=b=1'},{[latex(f) '+' latex(g) '=' latex(simplify(F))]})];
+            rows{end+1}={'eq',['(' latexCalcul(a) ')^{|n|}=(' latexCalcul(a) ')^nu[n]+(' latexCalcul(1/a) ')^nu[-n-1]']};
+            rows=[rows etapeZ(15,{['a=' latexCalcul(a)]},{['(' latexCalcul(a) ')^nu[n]\longleftrightarrow ' latexCalcul(f)]}) ...
+                etapeZ(16,{['a=' latexCalcul(1/a)]},{['(' latexCalcul(1/a) ')^nu[-n-1]\longleftrightarrow -(' latexCalcul(-g) ')=' latexCalcul(g)]}) ...
+                etapeZ(1,{'a=b=1'},{[latexCalcul(f) '+' latexCalcul(g) '=' latexCalcul(simplify(F))]})];
         end
         if ~isequal(amplitude,sym(1))
-            rows=[rows etapeZ(1,{['a=' latex(amplitude) ',\quad b=0']},{[latex(amplitude) '\left(' latex(F) '\right)=' latex(amplitude*F)]})];
+            rows=[rows etapeZ(1,{['a=' latexCalcul(amplitude) ',\quad b=0']},{[latexCalcul(amplitude) '\left(' latexCalcul(F) '\right)=' latexCalcul(amplitude*F)]})];
         end
         F=amplitude*F; samples{k}=@(v) double(amplitude).*double(a).^abs(v);
     else
@@ -87,10 +87,10 @@ for k=1:numel(terms)
                         rows{end+1}={'text','Convention du corrigé 5.2 g : calcul pour u[n]. Sur tous les entiers, une sinusoïde non nulle a une RdC bilatérale vide.'};
                     else, error('Préciser le support de la suite ou saisir u[n−n₀].'); end
             end
-            base=str2sym(t);
+            base=expressionRationnelleZ(t);
         else
-            arg=str2sym(step{1});
-            base=str2sym(regexprep(t,'u\[[^\]]+\]','1'));
+            arg=expressionRationnelleZ(step{1});
+            base=expressionRationnelleZ(regexprep(t,'u\[[^\]]+\]','1'));
         end
         direction=diff(arg,n);
         assert(isequal(abs(direction),sym(1)),'Échelon attendu en n−n₀ ou −n+n₀.');
@@ -102,18 +102,18 @@ for k=1:numel(terms)
         rows=[rows steps];
         if left, hi=r; else, lo=r; end
         if ~isequal(d,sym(0))
-            rows=[rows etapeZ(2,{['n_0=' latex(d)]},{['z^{-(' latex(d) ')}\left(' latex(F) '\right)=' latex(simplify(z^(-d)*F))]})];
+            rows=[rows etapeZ(2,{['n_0=' latexCalcul(d)]},{['z^{-(' latexCalcul(d) ')}\left(' latexCalcul(F) '\right)=' latexCalcul(simplify(z^(-d)*F))]})];
             F=z^(-d)*F;
         end
         samples{k}=@(v) evaluate(base,n,v,arg);
     end
-    contributions{k}=latex(F);
+    contributions{k}=latexCalcul(F);
     X=X+F; lows(end+1)=lo; highs(end+1)=hi;
 end
 X=simplifyFraction(X);
 if numel(terms)>1
     rows=[rows etapeZ(1,{['X_k(z)\in\left\{' strjoin(contributions,',') '\right\}']}, ...
-        {[strjoin(contributions,'+') '=' latex(X)]})];
+        {[strjoin(contributions,'+') '=' latexCalcul(X)]})];
 end
 lo=simplify(max(lows)); hi=simplify(min(highs));
 assert(~isAlways(lo>=hi,'Unknown','false'),'Les contributions n’ont aucune RdC commune.');
@@ -130,7 +130,7 @@ zero=false; infty=false;
 if symbolicDelay
     zero=~excludesZero; infty=~excludesInfinity;
 else
-    if isequal(lo,sym(0)), zero=~isequal(abs(limit(X,z,0)),sym(inf)); end
+    if isequal(lo,sym(0)), zero=isAlways(abs(limit(X,z,0,'right'))<inf,'Unknown','false'); end
     if isequal(hi,sym(inf)), infty=~isequal(abs(limit(X,z,inf)),sym(inf)); end
 end
 B=brancheZ(lo,hi,zero,infty);
@@ -172,11 +172,12 @@ for k=1:numel(factors)
         if ~has(parts{1},n) && has(parts{2},n)
             slope=diff(parts{2},n);
             assert(~has(slope,n),'Exposant non linéaire.');
-            a=parts{1}^slope;
-            poly=simplify(base/v*parts{1}^subs(parts{2},n,0));
+            a=a*parts{1}^slope;
+            poly=poly/v*parts{1}^subs(parts{2},n,0);
         end
     end
 end
+poly=simplify(poly);
 r=abs(a);
 trig=[findSymType(poly,'sin') findSymType(poly,'cos')];
 if ~isempty(trig)
@@ -188,14 +189,14 @@ if ~isempty(trig)
     denom=1-2*a*cos(w)*q+a^2*q^2;
     cosine=(1-a*cos(w)*q)/denom; sine=a*sin(w)*q/denom;
     F=C*cosine+D*sine;
-    pars={['\Omega_0=' latex(w) ',\quad r=' latex(a)]};
+    pars={['\Omega_0=' latexCalcul(w) ',\quad r=' latexCalcul(a)]};
     damp=2*~isequal(a,sym(1));
-    envelope=''; if damp, envelope=['(' latex(a) ')^n']; end
-    if ~isequal(C,sym(0)), rows=[rows etapeZ(19+damp,pars,{[envelope '\cos((' latex(w) ')n)u[n]\longleftrightarrow ' latex(cosine)]})]; end
-    if ~isequal(D,sym(0)), rows=[rows etapeZ(18+damp,pars,{[envelope '\sin((' latex(w) ')n)u[n]\longleftrightarrow ' latex(sine)]})]; end
+    envelope=''; if damp, envelope=['(' latexCalcul(a) ')^n']; end
+    if ~isequal(C,sym(0)), rows=[rows etapeZ(19+damp,pars,{[envelope '\cos((' latexCalcul(w) ')n)u[n]\longleftrightarrow ' latexCalcul(cosine)]})]; end
+    if ~isequal(D,sym(0)), rows=[rows etapeZ(18+damp,pars,{[envelope '\sin((' latexCalcul(w) ')n)u[n]\longleftrightarrow ' latexCalcul(sine)]})]; end
     if ~isequal([C D],sym([1 0])) && ~isequal([C D],sym([0 1]))
-        rows=[rows etapeZ(1,{['a=' latex(C) ',\quad b=' latex(D)]}, ...
-            {[latex(C) '\left(' latex(cosine) '\right)+' latex(D) '\left(' latex(sine) '\right)=' latex(F)]})];
+        rows=[rows etapeZ(1,{['a=' latexCalcul(C) ',\quad b=' latexCalcul(D)]}, ...
+            {[latexCalcul(C) '\left(' latexCalcul(cosine) '\right)+' latexCalcul(D) '\left(' latexCalcul(sine) '\right)=' latexCalcul(F)]})];
     end
     return
 end
@@ -203,27 +204,27 @@ end
 f=(1-2*left)/(1-a*q); F=sym(0);
 id=15+left; if isequal(a,sym(1)), id=13+left; end
 gate='u[n]'; if left, gate='u[-n-1]'; end
-rows=etapeZ(id,{['a=' latex(a)]},{['(' latex(a) ')^n' gate '\longleftrightarrow ' latex(f)]});
+rows=etapeZ(id,{['a=' latexCalcul(a)]},{['(' latexCalcul(a) ')^n' gate '\longleftrightarrow ' latexCalcul(f)]});
 weighted=~left && ~isequal(a,sym(1)) && isequal(expand(poly),n+1);
 if weighted
     F=1/(1-a*q)^2;
-    rows=etapeZ(17,{['a=' latex(a)]},{['(n+1)(' latex(a) ')^nu[n]\longleftrightarrow ' latex(F)]});
+    rows=etapeZ(17,{['a=' latexCalcul(a)]},{['(n+1)(' latexCalcul(a) ')^nu[n]\longleftrightarrow ' latexCalcul(F)]});
     return
 end
 images=cell(size(c)); steps=cell(size(c)); derivative={f};
 for j=1:double(polynomialDegree(poly,n))
     term=derivative{end}; next=simplify(-z*diff(term,z));
-    rows=[rows etapeZ(7,{['X(z)=' latex(term)]},{['-z\frac{d}{dz}\left(' latex(term) '\right)=' latex(next)]})];
+    rows=[rows etapeZ(7,{['X(z)=' latexCalcul(term)]},{['-z\frac{d}{dz}\left(' latexCalcul(term) '\right)=' latexCalcul(next)]})];
     derivative{end+1}=next;
 end
 for k=1:numel(c)
     power=double(polynomialDegree(m(k),n)); term=derivative{power+1};
-    steps{k}=[latex(c(k)) '\cdot ' latex(m(k))];
-    images{k}=[latex(c(k)) '\left(' latex(term) '\right)'];
+    steps{k}=[latexCalcul(c(k)) '\cdot ' latexCalcul(m(k))];
+    images{k}=[latexCalcul(c(k)) '\left(' latexCalcul(term) '\right)'];
     F=F+c(k)*term;
 end
 if numel(c)>1 || ~isequal(c,sym(1))
-    rows=[rows etapeZ(1,{['x[n]=(' strjoin(steps,'+') ')(' latex(a) ')^n' gate]}, ...
-        {[strjoin(images,'+') '=' latex(simplify(F))]})];
+    rows=[rows etapeZ(1,{['x[n]=(' strjoin(steps,'+') ')(' latexCalcul(a) ')^n' gate]}, ...
+        {[strjoin(images,'+') '=' latexCalcul(simplify(F))]})];
 end
 end

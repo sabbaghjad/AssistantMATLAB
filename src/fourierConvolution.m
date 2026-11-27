@@ -26,7 +26,7 @@ for k=1:numel(operands)
         [~,F,steps,conditions]=fourierProprietes(input,parameters);
         rows=[rows steps];
         for c=conditions, rows{end+1}={'eq',c{1}}; end
-        factors{k}=['\left[' latex(F) '\right]'];
+        factors{k}=['\left[' latexCalcul(F) '\right]'];
     end
 end
 formula=['Y(\omega)=' strjoin(factors,' ')];

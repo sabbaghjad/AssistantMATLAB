@@ -3,7 +3,10 @@ function text=texteCalcul(value)
 [shown,rounded]=latexCalcul(value);
 if rounded || isempty(symvar(value))
     text=notationCours(shown);
-    text=regexprep(text,'\\frac\{(-?\d+)\}\{(\d+)\}','$1/$2');
+    text=regexprep(text,'\\mathrm\{([^{}]*)\}','$1');
+    text=regexprep(text,'\\pi\> ?','π');
+    text=regexprep(text,'\\gamma\> ?','γ');
+    text=regexprep(text,'\\frac\{([^{}]+)\}\{([^{}]+)\}','$1/$2');
     text=strrep(text,'{,}',',');
     text=strrep(text,'\times ','×');
     text=strrep(text,'\,','');

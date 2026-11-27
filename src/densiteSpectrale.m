@@ -1,4 +1,4 @@
-function [rows,curve]=densiteSpectrale(raw,known)
+function [rows,curve,X,formula]=densiteSpectrale(raw,known)
 % Fenêtre [L,R] et enveloppe A exp(-at), paramètres réels.
 t=sym('t','real');
 src=regexprep(char(raw),'\s+','');
@@ -60,11 +60,21 @@ if ~isAlways(a~=0,'Unknown','false')
     rows{end+1}={'text','Lorsque le dénominateur s’annule en ω = 0, prendre la limite. La densité vaut alors le carré de l’aire de la porte.'};
     rows{end+1}={'eq',['P_D(0)=' latexCalcul(A^2*T^2) '\quad\mathrm{si}\quad a=0']};
 end
+w=sym('omega','real');
+q=a+1i*w;
+X=A*exp(-q*L)*(1-exp(-q*T))/q;
+formula=rows{end}{2};
+for k=1:numel(rows)
+    if strcmp(rows{k}{1},'eq') && startsWith(rows{k}{2},'P_D(\omega)=X(')
+        formula=rows{k}{2};
+        break
+    end
+end
 curve=[];
 if isempty(symvar([A a L R]))
     A=double(A); a=double(a); L=double(L); T=double(T);
     w=linspace(-max(12*pi/T,3*abs(a)),max(12*pi/T,3*abs(a)),1601); q=a+1i*w;
-    X=zeros(size(q)); nz=q~=0; X(nz)=A*exp(-q(nz)*L).*(-expm1(-q(nz)*T))./q(nz); X(~nz)=A*T;
-    curve=[w;abs(X).^2];
+    samples=zeros(size(q)); nz=q~=0; samples(nz)=A*exp(-q(nz)*L).*(-expm1(-q(nz)*T))./q(nz); samples(~nz)=A*T;
+    curve=[w;abs(samples).^2];
 end
 end

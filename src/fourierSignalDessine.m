@@ -137,8 +137,7 @@ exponent=''; if power==2, exponent='^2'; end
 cardinal=['\,\mathrm{sinc}' exponent '\left(' argument '\right)'];
 substituted=[la(gain) cardinal phaseFactor(-center/b)];
 developed=[la(a*gain/abs(b)) cardinal phaseFactor((c-center)/b)];
-z=sprintf('(%0.15g*w)',scale);
-copy=sprintf('(%0.15g)*(sin(%s)/%s)^%d*exp(1i*w*(%0.15g))',a*gain/abs(b),z,z,power,(c-center)/b);
+copy=sprintf('(%0.15g)*sinc(%0.15g*w)^%d*exp(1i*w*(%0.15g))',a*gain/abs(b),scale,power,(c-center)/b);
 end
 
 function factor=phaseFactor(delay)

@@ -6,11 +6,11 @@ op=findall(fig,'Type','uidropdown','Value','Directe');
 answerTab=findall(fig,'Type','uitab','Title','Réponse');
 run=findall(fig,'Text','RESOUDRE');
 cases={
-    'Énergie par Parseval','sinc(t)',{'\Pi_{2}','<\infty'},[]
+    'Énergie par Parseval','sinc(t)',{'\pi\,\Pi_{2}','<\infty'},[]
     'Énergie par Parseval','2*sinc(3*t)',{'\Pi_{6}','<\infty'},[]
     'Énergie par Parseval','omega0*sinc(omega0*t)^2',{'\Lambda_{','\omega_0','<\infty'},[]
     'Énergie par Parseval','2*sinc(3*t)^2',{'\Lambda_{12}','<\infty'},[]
-    'Échantillonnage','omega0*sinc(omega0*t)^2',{'\frac{3{,}1416}{T_e}','\sum_{k=-\infty}^{\infty}'},[]
+    'Échantillonnage','omega0*sinc(omega0*t)^2',{'\frac{\pi}{T_e}','\sum_{k=-\infty}^{\infty}'},[]
     'Échantillonnage','2*sinc(3*t)^2',{'\Lambda_{12}','\sum_{k=-\infty}^{\infty}'},[]
     'Comparer les spectres','omega0*sinc(omega0*t)^2',{ },[4 1 2]
     'Comparer les spectres','2*sinc(3*t)^2; r=5,1.5',{ },[5 1.5]

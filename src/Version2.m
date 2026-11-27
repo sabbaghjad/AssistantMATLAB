@@ -47,7 +47,7 @@ function figureUI = Version2
         'Value','Directe','ValueChangedFcn',@updateHints);
     interpretationGrid=uigridlayout(left,[1 2],'ColumnWidth',{'fit','1x'}, ...
         'Padding',[0 0 0 0],'Visible','off');
-    uilabel(interpretationGrid,'Text','Type de suite','FontWeight','bold');
+    interpretationLabel=uilabel(interpretationGrid,'Text','Type de suite','FontWeight','bold');
     interpretationBox=uidropdown(interpretationGrid,'Tag','zInterpretation', ...
         'Items',{'Réponse impulsionnelle','Réponse à l’échelon','Suite quelconque'}, ...
         'ItemsData',{'impulsion','echelon','suite'},'Value','impulsion');
@@ -137,8 +137,8 @@ function figureUI = Version2
     % --------------------------------------------------------------
     function updateHints(~,~)
         if strcmp(modeBox.Value,'Fourier')
-            operationBox.Items={'Directe','Inverse','Densité spectrale d’énergie', ...
-                'Énergie par Parseval','Échantillonnage','Comparer les spectres','Restitution'};
+            operationBox.Items={'Directe','Inverse','Énergie', ...
+                'Échantillonnage','Comparer les spectres'};
         elseif strcmp(modeBox.Value,'Z')
             operationBox.Items={'Directe','Inverse','Fonction de transfert','Réalisation de filtre','Équation aux différences'};
         else
@@ -151,9 +151,23 @@ function figureUI = Version2
         if ~isempty(blocksTab), delete(blocksTab); blocksTab=[]; end
         filterTask=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Réalisation de filtre');
         zTransform=strcmp(modeBox.Value,'Z') && ismember(operationBox.Value,{'Directe','Inverse'});
-        interpretationGrid.Visible=zTransform;
+        energyTask=strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Énergie');
+        interpretationGrid.Visible=zTransform || energyTask;
         left.RowHeight{5}=0;
-        if zTransform, left.RowHeight{5}=36; end
+        if zTransform || energyTask, left.RowHeight{5}=36; end
+        if energyTask
+            interpretationLabel.Text='Calcul';
+            interpretationBox.ItemsData={};
+            interpretationBox.Items={'Densité spectrale','Parseval'};
+            interpretationBox.ItemsData={'densite','parseval'};
+            interpretationBox.Value='densite';
+        elseif zTransform && ~ismember(interpretationBox.Value,{'impulsion','echelon','suite'})
+            interpretationLabel.Text='Type de suite';
+            interpretationBox.ItemsData={};
+            interpretationBox.Items={'Réponse impulsionnelle','Réponse à l’échelon','Suite quelconque'};
+            interpretationBox.ItemsData={'impulsion','echelon','suite'};
+            interpretationBox.Value='impulsion';
+        end
         formGrid.Visible=filterTask; drawBox.Visible=~filterTask;
         left.RowHeight{10}=0; left.RowHeight{9}=37;
         if filterTask, left.RowHeight{10}=58; left.RowHeight{9}=0; end
@@ -216,19 +230,26 @@ function figureUI = Version2
         if active
             suggestion='-rect(t+3.5,3)+trian(t-1,4)';
         end
-        if strcmp(operationBox.Value,'Densité spectrale d’énergie')
+        if energyTask
             suggestion='A*exp(-a*t)*(u(t)-u(t-1))';
         end
-        newTask=ismember(operationBox.Value,{'Énergie par Parseval','Échantillonnage','Comparer les spectres','Restitution'});
+        newTask=ismember(operationBox.Value,{'Échantillonnage','Comparer les spectres'});
         if newTask
             switch operationBox.Value
-                case 'Énergie par Parseval', suggestion='sinc(t)';
-                case 'Échantillonnage', suggestion='omega0*sinc(omega0*t)^2';
+                case 'Échantillonnage', suggestion='X(omega)=trian(omega,4); omegae=4';
                 case 'Comparer les spectres', suggestion='X(w)=sin(w); Y(w)=cos(w); Z(w)=exp(-w^2)';
-                case 'Restitution', suggestion='omega0*sinc(omega0*t)^2; r=4,2';
             end
         end
         equationBox.Value=suggestion;
+        if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe')
+            foot.Text='Ex. ; T=11; nb=3; n=-1,0,1';
+        elseif strcmp(modeBox.Value,'Fourier') && ismember(operationBox.Value,{'Inverse','Énergie'})
+            foot.Text='';
+        elseif strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Échantillonnage')
+            foot.Text='Ex. ; omegae=4';
+        else
+            foot.Text='Ex. ; param=a=4; trace=b=2';
+        end
         syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value);
         lastDrawn='';
     end
@@ -330,6 +351,14 @@ function figureUI = Version2
         cla(graphAx); xlim(graphAx,'auto'); cla(rocAx);
         for ax=axesSpec, cla(ax); end
         try
+            if strcmp(modeBox.Value,'Fourier') && ismember(operationBox.Value,{'Inverse','Énergie'}) && ...
+                    contains(equationBox.Value,';')
+                error('Écris les valeurs directement dans la formule pour ce calcul.');
+            end
+            if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && ...
+                    ~isempty(regexp(equationBox.Value,';\s*(?:param|trace)\s*=','once'))
+                error('Indique les valeurs directement dans la formule ou avec une affectation comme ; a=2.');
+            end
             [raw,info]=optionsEnonce(equationBox.Value);
             if strcmp(modeBox.Value,'Z')
                 if strcmp(operationBox.Value,'Équation aux différences')
@@ -439,11 +468,11 @@ function figureUI = Version2
                 [rows,formula,~,copyText]=fourierInverse(raw,info.parameters);
                 if drawBox.Value
                     try
-                        [~,~,data]=fourierInverse(raw,[info.parameters info.plotValues],true);
+                        [~,~,data]=fourierInverse(raw,info.parameters,true);
                         if data.canPlot
                             plotInverseFourier(data);
                         else
-                            rows=add(rows,'text','Indiquer les valeurs numériques de tracé avec ; trace=a=2.');
+                            rows=add(rows,'text','Pour tracer le signal, écris les valeurs numériques directement dans la formule.');
                         end
                     catch err
                         rows=add(rows,'text',['Graphiques · ' err.message]);
@@ -452,7 +481,20 @@ function figureUI = Version2
                 writeRows(rows); showAnswer({formula}); tabs.SelectedTab=answerTab;
                 return
             end
+            if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && ...
+                    ~isempty(regexp(raw,'^\s*(?:[xy]\(t\)\s*=\s*)?(?:diff\(|t\s*\*\s*x\(t\)|x\([^;]+\)(?:\s*@\s*x\(t\))?)\s*[^;]*;\s*(?:X\((?:omega|w)\)|x\(t\))\s*=','once')) && ...
+                    isempty(regexp(raw,'^[^;]*\*\s*cos\(','once'))
+                showProperties(raw,info); tabs.SelectedTab=answerTab; return
+            end
             periodic=~isempty(regexp(raw,';\s*T\s*=','once'));
+            if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe')
+                cardinal=paireCardinale(raw,info.parameters);
+                if ~isempty(cardinal) && cardinal.squared
+                    copyText=['X(omega)=' cardinal.spectrum];
+                    writeRows(cardinal.rows); showAnswer({cardinal.formula});
+                    tabs.SelectedTab=answerTab; return
+                end
+            end
             if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && contains(raw,'*sinc(')
                 temporal=raw;
                 product=regexprep(raw,'\s+','');
@@ -533,13 +575,13 @@ function figureUI = Version2
                 end
                 return
             end
-            if ismember(operationBox.Value,{'Énergie par Parseval','Échantillonnage','Comparer les spectres','Restitution'})
+            if ismember(operationBox.Value,{'Échantillonnage','Comparer les spectres'})
                 if strcmp(operationBox.Value,'Comparer les spectres')
                     [R,curves]=comparerSpectres(raw);
                     answers={};
                     configureSpectrum(numel(curves));
                 else
-                    [R,curves,answers,copyText]=fourierEchantillonnage(raw,operationBox.Value);
+                    [R,curves,answers,copyText]=fourierEchantillonnage(raw,operationBox.Value,info.parameters,drawBox.Value);
                 end
                 copyButton.Enable='on';
                 writeRows(R);
@@ -549,9 +591,38 @@ function figureUI = Version2
                 tabs.SelectedTab=answerTab;
                 if drawBox.Value
                     for k=1:numel(curves)
-                        plot(axesSpec(k),curves(k).w,curves(k).y,'LineWidth',1.5);
+                        traces=plot(axesSpec(k),curves(k).w,curves(k).y,'LineWidth',1.5);
                         title(axesSpec(k),curves(k).title,'Interpreter','none');
-                        if isfield(curves,'xLabel')
+                        if isfield(curves,'xLabel') && isstruct(curves(k).xLabel)
+                            ax=axesSpec(k);
+                            sketch=curves(k).xLabel;
+                            set(traces,'Color',[.15 .15 .15],'LineWidth',1);
+                            xlabel(ax,'\omega','Interpreter','tex');
+                            ordinate='X_e(\omega)';
+                            if isfield(sketch,'ordinate'), ordinate=sketch.ordinate; end
+                            ylabel(ax,ordinate,'Interpreter','tex');
+                            ax.XTick=sketch.ticks;
+                            ax.XTickLabel=sketch.labels;
+                            ax.TickLabelInterpreter='latex';
+                            ax.YTick=[];
+                            if ~isempty(sketch.height)
+                                ax.YTick=1;
+                                ax.YTickLabel={sketch.height};
+                            end
+                            ax.XAxisLocation='origin';
+                            ax.YAxisLocation='origin';
+                            box(ax,'off');
+                            grid(ax,'off');
+                            for replica=1:numel(sketch.centers)
+                                [~,centerIndex]=min(abs(curves(k).w(:,replica)-sketch.centers(replica)));
+                                height=curves(k).y(centerIndex,replica);
+                                if height~=0
+                                    line(ax,[sketch.centers(replica) sketch.centers(replica)],[0 height], ...
+                                        'LineStyle','--','Color',[.45 .45 .45]);
+                                end
+                            end
+                            continue
+                        elseif isfield(curves,'xLabel')
                             xlabel(axesSpec(k),curves(k).xLabel); ylabel(axesSpec(k),curves(k).yLabel);
                         else
                             xlabel(axesSpec(k),'ω / ω₀'); ylabel(axesSpec(k),'Spectre / hauteur d’une copie');
@@ -568,16 +639,15 @@ function figureUI = Version2
                 end
                 return
             end
-            if strcmp(operationBox.Value,'Densité spectrale d’énergie')
-                [R,curve]=densiteSpectrale(raw,info.parameters);
-                if drawBox.Value
-                    try
-                        if ~isempty(info.plotValues), [~,curve]=densiteSpectrale(raw,[info.parameters info.plotValues]); end
-                        if isempty(curve), R=add(R,'text','Pour tracer la densité, donner une valeur de tracé à chaque paramètre libre.');
-                        else, plot(axesSpec(1),curve(1,:),curve(2,:)); title(axesSpec(1),'Densité spectrale d’énergie'); xlabel(axesSpec(1),'ω (rad/s)'); ylabel(axesSpec(1),'P_D(ω)'); end
-                    catch err, R=add(R,'text',err.message); end
+            if strcmp(operationBox.Value,'Énergie')
+                [R,formula,curve,copyText]=fourierEnergie(raw,interpretationBox.Value,info.parameters,drawBox.Value);
+                if ~isempty(curve)
+                    configureSpectrum(1);
+                    plot(axesSpec(1),curve(1,:),curve(2,:));
+                    title(axesSpec(1),'Densité spectrale d’énergie');
+                    xlabel(axesSpec(1),'ω (rad/s)'); ylabel(axesSpec(1),'P_D(ω)'); grid(axesSpec(1),'on');
                 end
-                writeRows(R); tabs.SelectedTab=answerTab; return
+                writeRows(R); showAnswer({formula}); tabs.SelectedTab=answerTab; return
             end
             if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && ...
                     ~isempty(regexpi(raw,'rect|trian|sinc|(?:u|echelon)\([^)]*\)\s*-\s*(?:u|echelon)\(','once'))
@@ -756,7 +826,9 @@ function figureUI = Version2
                     error('Ajouter des valeurs de tracé pour les paramètres libres.');
                 end
                 ts=linspace(span(1),span(2),2401); ws=linspace(-20,20,2401);
-                if ~isempty(impulses)
+                if isempty(xp)
+                    R=add(R,'text','Le spectre fourni permet de calculer le résultat directement en fréquence.');
+                elseif ~isempty(impulses)
                     stem(graphAx,double(impulses(:,1)),double(impulses(:,2)));
                     ylabel(graphAx,'Poids des impulsions');
                 else
@@ -778,6 +850,7 @@ function figureUI = Version2
             end
         end
         writeRows(R);
+        showAnswer({formula});
     end
 
     function plotSpectrum(w,X)
@@ -822,7 +895,8 @@ function figureUI = Version2
     function solveWindows(raw,info)
         if ~isempty(info.support), error('La fenêtre définit déjà le support. Saisir une fenêtre par intervalle.'); end
         sol=fourierFenetres(raw,info.parameters);
-        copyText=['X(w)=' strrep(char(spectreFenetres(sol)), 'omega','w')];
+        [~,spectrumInput]=spectreFenetres(sol);
+        copyText=['X(omega)=' spectrumInput];
         pieces=arrayfun(@(term) latexFenetre(struct('terms',term)),sol.terms,'UniformOutput',false);
         R=demarcheFormes(sol.terms,pieces,'X');
         if drawBox.Value

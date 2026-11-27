@@ -1,26 +1,58 @@
-function [rows,curves,answers,copyText]=fourierEchantillonnage(raw,operation)
+function [rows,curves,answers,copyText]=fourierEchantillonnage(raw,operation,known,draw)
 % sinc(v)=sin(v)/v. r désigne le rapport omega_e/omega_0.
+if nargin<3, known={}; end
+if nargin<4, draw=true; end
 source=regexprep(char(raw),'\s+','');
 source=regexprep(source,'^x\(t\)=','');
 parts=split(string(source),';');
+rate='';
+if strcmp(operation,'Échantillonnage')
+    signal=char(parts(1));
+    expression=regexprep(signal,'^[A-Za-z]\w*\((?:w|omega)\)=','');
+    if ~isempty(regexp(expression,'\<(?:w|omega)=0\>','once'))
+        error('Pour la pulsation ω₀, écris omega0 sans signe égal. Exemple : omega0*sinc(omega0*t)^2; omegae=4*omega0.');
+    end
+    if contains(expression,'=')
+        error('Vérifie le signe égal dans le signal. Exemple : omega0*sinc(omega0*t)^2.');
+    end
+    temporal=~isempty(regexp(expression,'\<t\>','once'));
+    spectral=~isempty(regexp(signal,'\<(w|omega)\>','once'));
+    if temporal && spectral
+        error('Utilise t pour le temps et omega0 pour la pulsation du signal. Exemple : omega0*sinc(omega0*t)^2.');
+    end
+    if numel(parts)>1 && startsWith(parts(2),'omegae=')
+        if numel(parts)~=2 || strlength(parts(2))<=7
+            error('L’option facultative s’écrit ; omegae=8 ou ; omegae=4*omega0.');
+        end
+        rate=extractAfter(parts(2),'omegae=');
+        parts=parts(1);
+    elseif spectral && numel(parts)>1
+        error('L’option facultative s’écrit ; omegae=8 ou ; omegae=4*omega0.');
+    end
+    if spectral || (~temporal && ~isempty(rate))
+        [rows,curves,answers,copyText]=echantillonnerSpectre(expression,rate,known,draw);
+        return
+    end
+end
+
 replica=regexp(char(parts(1)),'^repliques\((.*),([^,]+)\)$','tokens','once');
 if ~isempty(replica), parts(1)=string(replica{1}); end
 triangle=regexp(char(parts(1)),'^(?:X\(w\)=)?(.+)\*trian\(w,([^,]+)\)$','tokens','once');
-m=regexp(char(parts(1)),'^(?<gain>(?:(?:[A-Za-z]\w*|\d+(?:\.\d+)?|\d+/\d+)\*)?)sinc\((?<scale>(?:(?:[A-Za-z]\w*|\d+(?:\.\d+)?|\d+/\d+)\*)?)t\)(?:\^2)?$','names','once','ignorecase');
-if (isempty(m) && isempty(triangle)) || numel(parts)>2
+cardinal=paireCardinale(parts(1),known);
+if (isempty(cardinal) && isempty(triangle)) || numel(parts)>2
     error('Saisir sinc(t) ou omega0*sinc(omega0*t)^2. Pour comparer, ajouter ; r=4,1,2.');
 end
-A=sym(1); B=sym(1);
-if ~isempty(m) && ~isempty(m.gain), A=expressionRationnelleZ(m.gain(1:end-1)); end
-if ~isempty(m) && ~isempty(m.scale), B=expressionRationnelleZ(m.scale(1:end-1)); end
-if isAlways(B<=0,'Unknown','false') || isAlways(A==0,'Unknown','false')
-    error('Le signal étudié doit avoir une échelle strictement positive et une amplitude non nulle.');
-end
-squared=endsWith(parts(1),'^2');
-if ~isempty(triangle)
+if isempty(triangle)
+    A=cardinal.A;
+    B=cardinal.B;
+    squared=cardinal.squared;
+else
     B=simplify(expressionRationnelleZ(triangle{2})/4);
     A=simplify(expressionRationnelleZ(triangle{1})*B/sym(pi));
     squared=true;
+end
+if isAlways(B<=0,'Unknown','false') || isAlways(A==0,'Unknown','false')
+    error('Le signal étudié doit avoir une échelle strictement positive et une amplitude non nulle.');
 end
 if ~squared && ~strcmp(operation,'Énergie par Parseval')
     error('Pour cette opération, saisir un sinus cardinal au carré.');
@@ -43,6 +75,7 @@ if squared
         {'p^2(t)\longleftrightarrow\frac{1}{2\pi}(P\circledast P)(\omega)'})];
 end
 rows{end+1}={'eq',['X(\omega)=' X]};
+if ~isempty(cardinal), rows=cardinal.rows; end
 answers={};
 copyText='';
 curves=struct('w',{},'y',{},'title',{});
@@ -55,6 +88,12 @@ if strcmp(operation,'Énergie par Parseval')
     if squared, copyText=['X(w)=' char(simplify(A*sym(pi)/B)) '*trian(w,' char(4*B) ')']; end
     return
 end
+if ~isempty(rate)
+    spectrum=[char(simplify(A*sym(pi)/B)) '*trian(w,' char(4*B) ')'];
+    [sampleRows,curves,answers,copyText]=echantillonnerSpectre(spectrum,rate,known,draw);
+    rows=[rows sampleRows];
+    return
+end
 rows(end+1:end+8)={{'title','Train d’impulsion'},{'eq',paireFourier('Train d’impulsion')}, ...
     {'eq','x_e(t)=x(t)\sum_k\delta(t-kT_e)'}, ...
     {'eq','T_e=\frac{1}{F_e},\quad\omega_e=\frac{2\pi}{T_e}'}, ...
@@ -64,7 +103,13 @@ sampled=['\frac{' peak '}{T_e}\sum_{k=-\infty}^{\infty}' shape '\left(\omega-k\f
 rows{end+1}={'eq',['X_e(\omega)=' sampled]};
 if strcmp(operation,'Échantillonnage') && numel(parts)==1 && isempty(replica)
     answers={rows{end}{2}};
-    copyText=['repliques(' char(simplify(A*sym(pi)/B)) '*trian(w,' char(4*B) '),we)'];
+    spectrum=[char(simplify(A*sym(pi)/B)) '*trian(w,' char(4*B) ')'];
+    copyText=['repliques(' spectrum ',we)'];
+    if draw
+        [preview,curves]=echantillonnerSpectre(spectrum,'',{},true);
+        notes=cellfun(@(row) strcmp(row{1},'text'),preview);
+        rows=[rows preview(notes)];
+    end
     return
 end
 if strcmp(operation,'Restitution'), ratios=[4 2]; else, ratios=[4 1 2]; end

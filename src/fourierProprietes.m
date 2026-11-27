@@ -10,15 +10,30 @@ steps={}; conditions={}; lines=sym(zeros(0,2));
 parts=split(string(raw),';');
 if numel(parts)>2, error('Une seule paire de base est attendue après le point-virgule.'); end
 if numel(parts)==2
-    pair=char(parts(2));
-    if ~startsWith(pair,'X(omega)='), error('Indiquer la paire sous la forme X(omega)=C/(a+1i*omega).'); end
-    F=parse(pair(10:end));
+    pair=regexprep(char(parts(2)), '^X\(w\)=', 'X(omega)=');
+    if startsWith(pair,'x(t)=')
+        error('Calcule d’abord X(omega) dans Directe, puis fournis X(omega)=... après le point-virgule.');
+    end
+    if ~startsWith(pair,'X(omega)='), error('Indiquer X(omega)=... après le point-virgule.'); end
+    F=expressionSpectrale(pair(10:end),omega,known);
+    if isequal(F,sym(0))
+        [X,steps]=applySpectrum(char(parts(1)),F);
+        x=[];
+        return
+    end
     invF=expand(1/F);
     slope=diff(invF,omega);
-    if isequal(slope,sym(0)) || has(slope,omega)
-        error('Paire attendue : C/(a+1i*omega).');
+    if isequal(simplify(slope),sym(0)) || has(simplify(slope),omega)
+        [X,steps]=applySpectrum(char(parts(1)),F);
+        x=[];
+        return
     end
     C=simplify(j/slope); a=simplify(C*subs(invF,omega,0));
+    if isempty(symvar(a)) && ~(real(double(a))>0)
+        [X,steps]=applySpectrum(char(parts(1)),F);
+        x=[];
+        return
+    end
     requireDecay(a);
     base=C*exp(-a*t)*heaviside(t);
     steps=etapeCalcul('Exponentielles causales',{paireFourier('Exponentielles causales')}, ...
@@ -134,6 +149,47 @@ end
 if numel(terms)>1
     steps=[etapeCalcul('Linéarité',{paireFourier('Linéarité')},{},{}) steps];
 end
+
+
+    function [Y,rows]=applySpectrum(op,F)
+        derivative=regexp(op,'^diff\(x\(t\),t,(\d+)\)$','tokens','once');
+        affine=regexp(op,'^x\((.+)\)$','tokens','once');
+        params={};
+        if ~isempty(derivative)
+            order=str2double(derivative{1});
+            if order>12, error('Ordre pris en charge : 0 à 12.'); end
+            names={'Dérivée'};
+            params={['n=' num2str(order)]};
+            Y=(j*omega)^order*F;
+            formula='Y(\omega)=(j\omega)^n X(\omega)';
+        elseif strcmp(op,'t*x(t)')
+            names={'Dérivée fréquentielle'};
+            Y=j*diff(F,omega);
+            formula='Y(\omega)=j\frac{dX(\omega)}{d\omega}';
+        elseif ismember(op,{'x(t)@x(t)','conv(x(t),x(t))'})
+            if ~isempty(findSymType(F,'dirac'))
+                error('Le produit de spectres à raies n’est pas pris en charge.');
+            end
+            names={'Convolution'};
+            Y=F^2;
+            formula='Y(\omega)=X(\omega)^2';
+        elseif ~isempty(affine)
+            arg=parse(affine{1});
+            offset=subs(arg,t,0);
+            scale=linearRate(arg-offset);
+            if isequal(scale,sym(0)), error('Le facteur d’échelle doit être non nul.'); end
+            delay=-offset/scale;
+            names={'Changement d’échelle','Décalage'};
+            params={['a=' latexCalcul(scale) ',\quad t_0=' latexCalcul(delay)]};
+            Y=exp(-j*omega*delay)*subs(F,omega,omega/scale)/abs(scale);
+            formula='Y(\omega)=\frac{e^{-j\omega t_0}}{|a|}X\left(\frac{\omega}{a}\right)';
+        else
+            error('Pour ce spectre, utiliser la dérivation, le changement d’échelle ou la convolution avec lui-même.');
+        end
+        refs=cellfun(@paireFourier,names,'UniformOutput',false);
+        rows=etapeCalcul(strjoin(names,' · '),refs,params, ...
+            {['X(\omega)=' latexCalcul(F)],formula,['Y(\omega)=' latexCalcul(simplify(Y))]});
+    end
 
     function value=parse(input)
         value=expressionRationnelleZ(input);

@@ -7,8 +7,9 @@ raw=regexprep(char(raw),'\s+','');
 raw=regexprep(raw,'^[XxYy]\((w|omega|ω)\)=','');
 raw=regexprep(raw,'(?<!\w)(w|ω)(?!\w)','omega');
 if isempty(raw) || contains(raw,';')
-    error('Saisir un spectre X(w), puis les paramètres avec ; param=a=2.');
+    error('Saisir un spectre X(omega) et écrire les valeurs directement dans la formule.');
 end
+[raw,filterSteps,filterComment]=filtrerSpectreEchantillonne(raw,parameters);
 parts={}; level=0; start=1;
 for k=1:numel(raw)
     ch=raw(k);
@@ -24,15 +25,27 @@ if level~=0, error('Vérifier les parenthèses du spectre.'); end
 parts{end+1}=raw(start:end);
 data=struct('t',[],'x',[],'w',[],'X',[],'spectralImpulses',zeros(0,2), ...
     'temporalImpulses',zeros(0,2),'canPlot',false);
-rows={}; pieces=cell(size(parts)); copyPieces=pieces;
+rows=filterSteps; pieces=cell(size(parts)); copyPieces=pieces;
 if numel(parts)>1
-    rows=etapeCalcul('Linéarité',{paireFourier('Linéarité')},{}, ...
-        {'x(t)=\sum_k x_k(t)'});
+    rows=[rows etapeCalcul('Linéarité',{paireFourier('Linéarité')},{}, ...
+        {'x(t)=\sum_k x_k(t)'})];
 end
 x=sym(0); X=sym(0); timeNodes=sym(zeros(0,2)); freqNodes=timeNodes;
 spectralEdges=sym([]);
 for k=1:numel(parts)
     input=parts{k};
+    phase=regexp(input,'^(.*)\*exp\((.*)\)$','tokens','once');
+    delay=sym(0);
+    if ~isempty(phase) && contains(phase{1},'sinc(')
+        input=phase{1};
+        exponent=expressionSpectrale(phase{2},w,parameters);
+        delay=simplify(j*diff(exponent,w));
+        if has(delay,w) || ~isAlways(simplify(exponent+j*w*delay)==0)
+            error('Le facteur exponentiel du sinc doit être un décalage temporel.');
+        end
+    end
+    card=regexp(input,'^(.*)\*sinc\((.*)\)\^(1|2)$','tokens','once');
+
     if ~isempty(regexpi(input,'(?:rect(?:angle)?|trian(?:gle)?|sinc(?:pi)?)\(','once'))
         squared=endsWith(input,')^2');
         src=input;
@@ -41,8 +54,19 @@ for k=1:numel(parts)
         if startsWith(src,'+'), src=src(2:end); end
         names=regexp(src,'[A-Za-z]\w*','match');
         relevant=cellfun(@(p) ismember(strtrim(extractBefore(string(p),'=')),string(names)),parameters);
-        sol=fourierFenetres(src,parameters(relevant));
-        tr=sol.terms;
+        if ~isempty(card)
+            A=expressionSpectrale(card{1},w,parameters);
+            arg=expressionSpectrale(card{2},w,parameters);
+            B=simplify(diff(arg,w));
+            if has(A,w) || has(B,w) || ~isAlways(simplify(arg-B*w)==0) || isequal(B,sym(0))
+                error('Saisir le sinc sous la forme A*sinc(B*omega)^n.');
+            end
+            tr=struct('amp',A,'width',abs(B),'center',sym(0),'shape','sinc','mod','');
+            squared=strcmp(card{3},'2');
+        else
+            sol=fourierFenetres(src,parameters(relevant));
+            tr=sol.terms;
+        end
         if numel(tr)~=1 || ~isempty(tr.mod) || (squared && ~strcmp(tr.shape,'sinc'))
             error('Utiliser des rectangles ou triangles non modulés, ou un sinc éventuellement au carré.');
         end
@@ -51,7 +75,7 @@ for k=1:numel(parts)
         if strcmp(tr.shape,'sinc')
             if squared
                 title='Triangle'; tau=4*B;
-                y=A*max(1-2*abs(t)/tau,0)/ (2*B);
+                y=A*triangle(t,tau)/(2*B);
                 pieces{k}=[latexCalcul(A/(2*B)) '\Lambda_{' latexCalcul(tau) '}(t)'];
                 copyPieces{k}=sprintf('%s*trian(t,%s)',char(A/(2*B)),char(tau));
             else
@@ -68,7 +92,7 @@ for k=1:numel(parts)
             if power==1
                 title='Sinc'; F=A*rect(w-center,B);
             else
-                title='Triangle · Dualité'; F=A*max(1-2*abs(w-center)/B,0);
+                title='Triangle · Dualité'; F=A*triangle(w-center,B);
             end
             gain=A*B/(twoPi*power); scale=B/(2*power);
             spectralEdges=[spectralEdges center-B/2 center+B/2]; %#ok<AGROW>
@@ -89,6 +113,16 @@ for k=1:numel(parts)
                 pieces{k}=[pieces{k} 'e^{j(' latexCalcul(center) ')t}'];
                 copyPieces{k}=[copyPieces{k} sprintf('*exp(1i*(%s)*t)',char(center))];
             end
+        end
+        if ~isequal(delay,sym(0))
+            y=subs(y,t,t-delay);
+            F=F*exp(-j*w*delay);
+            refs{end+1}=paireFourier('Décalage');
+            title=[title ' · Décalage'];
+            params{end+1}=['t_0=' latexCalcul(delay)];
+            shifted=['(t-(' char(delay) '))'];
+            copyPieces{k}=regexprep(copyPieces{k},'\<t\>',shifted);
+            pieces{k}=strrep(pieces{k},'(t)',['\left(t-(' latexCalcul(delay) ')\right)']);
         end
         x=x+y; X=X+F;
     else
@@ -166,6 +200,7 @@ end
 formula=['x(t)=' strrep(strjoin(pieces,'+'),'+-','-')];
 copyText=['x(t)=' strrep(strjoin(copyPieces,'+'),'+-','-')];
 if numel(parts)>1, rows=[rows etapeCalcul('Somme',{},{},{formula})]; end
+if ~isempty(filterComment), rows{end+1}={'text',filterComment}; end
 if trace && isempty(setdiff(symvar([x X spectralEdges reshape(timeNodes,1,[]) reshape(freqNodes,1,[])]),[t w]))
     data.t=linspace(-12,12,2401);
     edges=double([spectralEdges reshape(freqNodes(:,1),1,[])]);
@@ -179,6 +214,11 @@ end
 
 function value=rect(v,width)
 value=heaviside(v+width/2)-heaviside(v-width/2);
+end
+
+function value=triangle(v,width)
+height=1-2*abs(v)/width;
+value=(height+abs(height))/2;
 end
 
 function value=cardinal(v)

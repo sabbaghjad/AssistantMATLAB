@@ -17,26 +17,29 @@ rounded=~isempty(markers);
     function out=render(value)
         out=value;
         if isempty(symvar(value))
-            try
-                numeric=double(value);
-            catch
+            if isSymType(value,'exp') || strcmp(symType(value),'constant'), return; end
+            if ~contientConstanteNommee(value)
+                try
+                    numeric=double(value);
+                catch
+                    return
+                end
+                if ~isscalar(numeric) || ~isfinite(numeric), return; end
+                if isreal(numeric)
+                    out=renderReal(value,numeric);
+                else
+                    re=renderReal(real(value),real(numeric));
+                    im=renderReal(imag(value),imag(numeric));
+                    out=re+sym(1i)*im;
+                end
                 return
             end
-            if ~isscalar(numeric) || ~isfinite(numeric), return; end
-            if isreal(numeric)
-                out=renderReal(value,numeric);
-            else
-                re=renderReal(real(value),real(numeric));
-                im=renderReal(imag(value),imag(numeric));
-                out=re+sym(1i)*im;
-            end
-            return
         end
         args=reshape(children(value),1,[]);
         if isempty(args) || (isscalar(args) && isequal(args{1},value)), return; end
         isSum=isSymType(value,'plus'); isProduct=isSymType(value,'times');
         if isSum || isProduct
-            constant=cellfun(@(x) isempty(symvar(x)),args);
+            constant=cellfun(@(x) isempty(symvar(x)) && ~contientConstanteNommee(x),args);
             if any(constant)
                 if isSum, combined=sum([args{constant}]); else, combined=prod([args{constant}]); end
                 args=[args(~constant) {combined}];
@@ -83,6 +86,16 @@ rounded=~isempty(markers);
         decimals{index}=['\appDecimal{' formatReal(abs(numeric)) '}'];
         out=sign(numeric)*placeholder;
     end
+end
+
+function found=contientConstanteNommee(value)
+% Le type « constant » de symType distingue pi des expressions comme sqrt(41).
+type=symType(value);
+found=strcmp(type,'constant') || isSymType(value,'exp');
+if found || ~strcmp(type,'expression'), return; end
+args=children(value);
+if isscalar(args) && isequal(args{1},value), return; end
+found=any(cellfun(@contientConstanteNommee,args));
 end
 
 function text=formatReal(value)

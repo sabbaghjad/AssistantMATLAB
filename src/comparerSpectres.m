@@ -22,6 +22,26 @@ for k=1:numel(parts)
     assignment=regexp(term,'^([A-Za-z]\w*)\s*\(\s*(?:w|omega)\s*\)\s*=\s*(.+)$','tokens','once');
     label=sprintf('Spectre %d',k);
     if ~isempty(assignment), label=assignment{1}; term=assignment{2}; end
+    sampled=regexp(term,'^repliquesSpectre\((.*),([^,]+)\)$','tokens','once');
+    if ~isempty(sampled)
+        [details,curve]=echantillonnerSpectre(sampled{1},sampled{2},{},true);
+        rows=[rows details]; %#ok<AGROW>
+        if ~isempty(curve)
+            curve.title=[label ' · ' curve.title];
+            curves(end+1)=curve; %#ok<AGROW>
+        end
+        continue
+    end
+    symbolicCopy=regexp(term,'^repliques\((.*),we\)$','tokens','once');
+    if ~isempty(symbolicCopy)
+        [details,curve]=echantillonnerSpectre(symbolicCopy{1},'',{},true);
+        rows=[rows details]; %#ok<AGROW>
+        if ~isempty(curve)
+            curve.title=[label ' · ' curve.title];
+            curves(end+1)=curve; %#ok<AGROW>
+        end
+        continue
+    end
     if startsWith(term,'repliques(')
         [details,curve]=fourierEchantillonnage(term,'Comparer les spectres');
         rows=[rows details]; %#ok<AGROW>
@@ -31,10 +51,15 @@ for k=1:numel(parts)
     end
     omega=sym('omega','real');
     expr=subs(expressionSpectrale(term,omega,{}),omega,w);
-    if ~isempty(setdiff(symvar(expr),w))
-        error('Définir chaque spectre en fonction de w, par exemple X(w)=sin(w).');
+    parameters=setdiff(symvar(expr),w);
+    symbolic=~isempty(parameters);
+    original=expr;
+    if symbolic
+        expr=subs(expr,parameters,sym(ones(size(parameters))));
+        names=arrayfun(@char,parameters,'UniformOutput',false);
+        rows{end+1}={'text',['Pour le croquis seulement, les paramètres suivants valent 1 : ' strjoin(names,', ') '.']};
     end
-    rows=[rows etapeCalcul(label,{},{},{['S_{' num2str(k) '}(\omega)=' latexCalcul(subs(expr,w,sym('omega','real')))]})]; %#ok<AGROW>
+    rows=[rows etapeCalcul(label,{},{},{['S_{' num2str(k) '}(\omega)=' latexCalcul(subs(original,w,sym('omega','real')))]})]; %#ok<AGROW>
     f=matlabFunction(expr,'Vars',w);
     extent=linspace(-10,10,1801);
     values=arrayfun(f,extent);
@@ -42,9 +67,17 @@ for k=1:numel(parts)
         removable=double(limit(expr,w,extent(idx)));
         if isfinite(removable), values(idx)=removable; end
     end
+    ordinate='Amplitude';
     if ~isreal(values)
         values=abs(values); label=['Module de ' label];
+        ordinate='|X(\omega)|';
     end
-    curves(end+1)=struct('w',extent,'y',values,'title',label,'xLabel','ω (rad/s)','yLabel','Amplitude'); %#ok<AGROW>
+    xLabel='ω (rad/s)';
+    if symbolic
+        if strcmp(ordinate,'Amplitude'), ordinate='X(\omega)'; end
+        xLabel=struct('ticks',0,'labels',{{'$0$'}},'height','','centers',[],'ordinate',ordinate);
+        label=[label ' · schéma'];
+    end
+    curves(end+1)=struct('w',extent,'y',values,'title',label,'xLabel',xLabel,'yLabel',ordinate); %#ok<AGROW>
 end
 end

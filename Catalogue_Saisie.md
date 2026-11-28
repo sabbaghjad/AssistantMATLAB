@@ -54,6 +54,8 @@ Les spectres symboliques donnent un croquis.
 
 ## Z → Directe
 
+Pour une convolution, sépare les suites par `@` avant le point-virgule. Ex. `delta[n-2]@(0.5^n*u[n])`.
+
 | Après le point-virgule | Rôle |
 | --- | --- |
 | `support=causal` ou `support=n>=0` | Indique un support à partir de n = 0. |
@@ -96,6 +98,8 @@ Coche au moins une forme dans l’interface parmi **Directe I**, **Directe II**,
 | Récurrence avec `y[n]` et ses retards à gauche, excitation à droite. Ex. `y[n]+6*y[n-1]+8*y[n-2]=8*delta[n]`. | `y[-1]=5; y[-2]=2` pour les conditions initiales. Indique chaque valeur requise, même si elle vaut zéro. Ajoute `intervalle=0,12` pour choisir les indices du tracé. |
 
 ## Laplace → Directe
+
+Pour une convolution, sépare les signaux par `@` avant le point-virgule. Ex. `(exp(-t)*u(t))@(exp(-2*t)*u(t))`.
 
 | Après le point-virgule | Rôle |
 | --- | --- |
@@ -180,6 +184,6 @@ Pour une équation d’ordre N, indique toutes les valeurs de `y` et de ses dér
 | `abs(t)`, `abs(n)` ou `abs(X)` | Valeur absolue ou module. |
 | `u(t-c)`, `u(-t)`, `u[n]`, `u[-n-1]` | Échelons continus et discrets. |
 | `delta(t-T)` ou `delta[n-2]` | Impulsion à `t=T` ou à `n=2`. |
-| `h(t)@x(t)` | Convolution en Fourier. |
+| `@` entre deux signaux ou suites | Convolution dans les transformées directes de Fourier, Laplace et Z. |
 | `diff(x(t),t,1)` | Dérivée en Fourier. Le dernier argument donne l’ordre. |
 | `y'(t)`, `y''(t), etc...` | Dérivées dans l’équation différentielle de Laplace. |

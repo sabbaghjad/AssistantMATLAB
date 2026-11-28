@@ -97,6 +97,19 @@ S=direct('delta(t)');
 assert(strcmp(S.answers{3},'\mathrm{Z\acute{e}ros}\quad \mathrm{aucun}'));
 S=direct('exp(-2*t)*(u(t)-u(t-3))');
 assert(nnz(cellfun(@(r)isequal(r,{'title','Linéarité'}),S.rows))==1);
+S=direct('(exp(-t)*u(t))@(exp(-2*t)*u(t))');
+egal(S.X,1/((s+1)*(s+2)));
+egal(S.branches.bounds,[-1 inf]);
+egal(S.branches.expression,(exp(-t)-exp(-2*t))*heaviside(t));
+assert(any(cellfun(@(r)isequal(r,{'title','Convolution'}),S.rows)));
+S=direct('(delta(t)-2*exp(-3*t)*u(t))@(exp(-t)*u(t))');
+egal(S.X,1/(s+3));
+egal(S.branches.bounds,[-3 inf]);
+S=direct('delta(t+2)@u(t)');
+egal(S.X,exp(2*s)/s);
+egal(S.branches.bounds,[0 inf]);
+assert(strcmp(S.branches.causality,'indéterminée'));
+doitEchouer(@()direct('u(t)@u(-t)'));
 testerInterface;
 fprintf('TP6 6.1, 6.2, 6.3 et 6.8, variantes et interface : vérifiés.\n');
 end
@@ -174,4 +187,11 @@ for item={'Directe','Inverse'}
         assert(min(shaded.XData)==-1 && max(shaded.XData)==2);
     end
 end
+op.Value='Directe'; op.ValueChangedFcn(op,[]);
+input.Value='(exp(-t)*u(t))@(exp(-2*t)*u(t))';
+button.ButtonPushedFcn(button,[]);
+assert(strcmp(tabs.SelectedTab.Title,'Réponse'));
+plots=findall(fig,'Type','axes');
+time=plots(arrayfun(@(ax)strcmp(ax.XLabel.String,'t (s)'),plots));
+assert(isscalar(time) && ~isempty(findall(time,'Type','line')));
 end

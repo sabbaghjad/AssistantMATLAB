@@ -140,6 +140,17 @@ assert(contains(withPi.answers{1},'\pi') && ~contains(withPi.answers{1},'3{,}141
 withE=transformeeZ('1/(1-exp(-1)*q); support=causal','Inverse');
 assert(contains(withE.answers{1},'\mathrm{e}') && ~contains(withE.answers{1},'0{,}3679'));
 assert(contains(withE.copy,'exp(-1)'));
+convolution=transformeeZ('delta[n-2]@(0.5^n*u[n])','Directe');
+assert(isAlways(simplifyFraction(convolution.X-q^2/(1-q/2))==0));
+assert(isequal(convolution.branches.bounds,[0.5 inf]));
+assert(isequal(convolution.branches.sample(0:4),[0 0 1 0.5 0.25]));
+assert(any(cellfun(@(r)isequal(r,{'title','Convolution'}),convolution.rows)));
+cancelled=transformeeZ('(delta[n]-0.5*delta[n-1])@(0.5^n*u[n])','Directe');
+assert(isequal(cancelled.X,sym(1)) && isequal(cancelled.branches.bounds,[0 inf]));
+assert(cancelled.branches.includesZero && cancelled.branches.includesInfinity);
+twoSided=transformeeZ('(0.5^n*u[n])@(2^n*u[-n-1])','Directe');
+assert(isAlways(simplifyFraction(twoSided.X+1/((1-q/2)*(1-2*q)))==0));
+assert(isequal(twoSided.branches.bounds,[0.5 2]));
 nearUnit=transformeeZ('1/(1-0.99996*q); support=causal','Inverse','impulsion');
 assert(startsWith(notationCours(nearUnit.branches.displayLabel),'|z|>1') && ...
     contains(nearUnit.branches.displayLabel,'\mathrm{exact}') && any(strcmp(nearUnit.answers,'\mathrm{Stable}')));
@@ -206,6 +217,8 @@ assert(startsWith(string(answer.Text{1}),'$x[n]\approx ') && ~any(contains(strin
 assert(contains(ax.Title.String,'3{,}3508'));
 op.Value='Directe'; op.ValueChangedFcn(op,[]);
 assert(strcmp(interpretation.Parent.Visible,'on'));
+box.Value='delta[n-2]@(0.5^n*u[n])'; run.ButtonPushedFcn(run,[]);
+st=findall(fig,'Type','stem'); assert(isscalar(st) && st.YData(st.XData==2)==1);
 interpretation.Value='echelon'; box.Value=step.copy; run.ButtonPushedFcn(run,[]);
 assert(startsWith(string(answer.Text{1}),'$S(z)') && startsWith(ax.Title.String,'$H(z)'));
 interpretation.Value='suite'; box.Value=suite.copy; run.ButtonPushedFcn(run,[]);

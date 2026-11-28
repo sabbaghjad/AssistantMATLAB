@@ -57,7 +57,11 @@ if ~isempty(info.plotRange)
     S.n=ceil(bounds(1)):floor(bounds(2));
 end
 if strcmp(operation,'Directe')
-    [S.X,S.rows,B]=directeZ(raw,info);
+    if contains(raw,'@')
+        [S.X,S.rows,B]=convolutionZ(raw,info,z,name);
+    else
+        [S.X,S.rows,B]=directeZ(raw,info);
+    end
     S.branches=B;
 else
     S.X=simplifyFraction(expressionRationnelleZ(raw));
@@ -228,6 +232,63 @@ for k=1:numel(S.branches)
     S.rows=[S.rows cellfun(@(x) {'eq',x},details,'UniformOutput',false)];
 end
 S.copy=S.copies{1};
+end
+
+function [X,rows,B]=convolutionZ(raw,info,z,name)
+operands=operandesConvolution(raw);
+factors=sym(ones(size(operands)));
+regions=sym(zeros(numel(operands),2));
+rows={}; conventionSinus=false; zero=true; infty=true;
+for k=1:numel(operands)
+    [factors(k),steps,branch]=directeZ(operands{k},info);
+    regions(k,:)=branch.limits;
+    zero=zero && branch.includesZero;
+    infty=infty && branch.includesInfinity;
+    conventionSinus=conventionSinus || branch.conventionSinus;
+    rows=[rows {{'text',sprintf('Signal %d : %s',k,operands{k})}} steps ...
+        {{'eq',[sprintf('X_{%d}(z)=',k) latexCalcul(factors(k))]}}];
+end
+common=[max(regions(:,1)),min(regions(:,2))];
+assert(~isAlways(common(1)>=common(2),'Unknown','false'), ...
+    'Les signaux de la convolution n’ont aucune RdC commune.');
+X=simplifyFraction(prod(factors));
+product=strjoin(arrayfun(@(f) ['\left(' latexCalcul(f) '\right)'],factors,'UniformOutput',false),'');
+intersection=brancheZ(common(1),common(2),zero,infty);
+rows=[rows etapeZ(8,{}, ...
+    {[name '(z)=' product '=' latexCalcul(X)],['R_0=\bigcap_k R_k,\quad ' intersection.displayLabel]})];
+bounds=common;
+certain=isAlways(common(1)<common(2),'Unknown','false');
+if certain
+    [~,den]=numden(X);
+    try
+        radii=abs(polynomialZeros(den,z));
+        bounds=etendreRdCConvolution(common,radii(~isAlways(radii==0,'Unknown','false')),[sym(0) sym(inf)]);
+        zero=isAlways(abs(limit(X,z,0,'right'))<inf,'Unknown','false');
+        infty=isAlways(abs(limit(X,z,inf))<inf,'Unknown','false');
+    catch
+        % Conserver l’intersection si la forme symbolique ne permet pas d’étendre la RdC.
+    end
+    if ~all(isAlways(bounds==common,'Unknown','false'))
+        rows{end+1}={'text','Après simplification du produit, la RdC s’étend jusqu’aux pôles restants.'};
+    end
+else
+    rows{end+1}={'eq',[latexCalcul(common(1)) '<' latexCalcul(common(2))]};
+end
+B=brancheZ(bounds(1),bounds(2),zero,infty);
+B.conventionSinus=conventionSinus;
+B.alternatives={};
+B.sample=[];
+if certain && isempty(setdiff(symvar(X),z))
+    inverseInfo=info;
+    inverseInfo.support='';
+    inverseInfo.low=char(bounds(1)); inverseInfo.high=char(bounds(2));
+    try
+        [~,branch]=inverseZ(X,inverseInfo);
+        B.sample=branch.sample;
+    catch
+        rows{end+1}={'text','Le tracé discret de la convolution est indisponible pour cette expression.'};
+    end
+end
 end
 
 function [B,note]=rocReponseEchelon(step,H,poles,polesKnown,z)

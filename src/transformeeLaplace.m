@@ -62,7 +62,18 @@ end
 raw=strrep(strrep(raw,'−','-'),'ω','omega');
 raw=regexprep(raw,'(?<!\w)(?:u|echelon)\s*\(','heaviside(');
 raw=regexprep(raw,'(?<!\w)(?:delta|δ)\s*\(','dirac(');
-E=expressionRationnelleZ(raw);
+convolution=direct && contains(raw,'@');
+if convolution
+    operands=operandesConvolution(raw);
+    E=sym(zeros(1,numel(operands)));
+    for k=1:numel(operands)
+        signal=expressionRationnelleZ(operands{k});
+        assert(isscalar(signal),'Saisir un signal scalaire de chaque côté de @.');
+        E(k)=signal;
+    end
+else
+    E=expressionRationnelleZ(raw);
+end
 conditions=sym([]);
 conditionOptions='';
 if ~isempty(info.conditions), conditionOptions=['; condition=' strjoin(info.conditions,'; condition=')]; end
@@ -116,6 +127,11 @@ if response
     [S.X,candidates,details]=produitLaplace(E(1),X,xBounds,s,specified,info,systemStable,systemUnstable,xRows);
     S.rows=[S.rows details];
     entire=false;
+elseif convolution
+    assert(~any(has(E,s),'all'),'Saisir les signaux de la convolution dans le domaine t.');
+    [S.X,bounds,details,side]=convolutionLaplace(E,t,s,info.support,name);
+    S.rows=[S.rows details];
+    entire=isequal(bounds,[-sym(inf) sym(inf)]);
 elseif direct
     assert(isscalar(E),'Saisir une expression scalaire.');
     assert(~has(E,s),'La transformée directe prend un signal en t.');
@@ -131,6 +147,25 @@ end
 freqName=[name '(s)'];
 R=racinesLaplace(S.X,s,entire);
 [N,D]=fractionReduite(S.X,s,R.rational);
+if convolution
+    if R.polesKnown
+        extended=etendreRdCConvolution(bounds,real(R.poles),[-sym(inf) sym(inf)]);
+        if ~all(isAlways(extended==bounds,'Unknown','false'))
+            S.rows{end+1}={'text','Après simplification du produit, la RdC s’étend jusqu’aux pôles restants.'};
+        end
+        bounds=extended;
+    end
+    x=sym([]);
+    if R.rational
+        try
+            x=inverseLaplace(N,D,s,t,R,bounds,name);
+        catch
+            S.rows{end+1}={'text','Le tracé temporel de la convolution est indisponible pour cette expression.'};
+        end
+    elseif isempty(side)
+        side='indéterminée';
+    end
+end
 frequency=formuleFraction(freqName,N,D);
 S.rows{end+1}={'eq',frequency};
 S.roots=R;
@@ -187,6 +222,26 @@ if direct
     S.copies={[freqName '=' char(S.X) optionsROC(bounds) conditionOptions]};
 end
 S.copy=S.copies{1};
+end
+
+function [X,bounds,rows,side]=convolutionLaplace(signals,t,s,support,name)
+factors=sym(ones(size(signals)));
+regions=sym(zeros(numel(signals),2));
+sides=cell(size(signals)); rows={};
+for k=1:numel(signals)
+    [factors(k),regions(k,:),steps,signal,sides{k}]=directeLaplace(signals(k),t,s,support);
+    rows=[rows {{'eq',formule(sprintf('x_{%d}(t)',k),signal)}} regrouperEtapesLaplace(steps) ...
+        {{'eq',formule(sprintf('X_{%d}(s)',k),factors(k))}}];
+end
+bounds=[max(regions(:,1)),min(regions(:,2))];
+assert(vrai(bounds(1)<bounds(2)),'Préciser les conditions nécessaires à une RdC commune non vide pour la convolution.');
+X=simplifyFraction(prod(factors));
+product=strjoin(arrayfun(@(f) ['\left(' latexCalcul(f) '\right)'],factors,'UniformOutput',false),'');
+rows=[rows etapeLaplace('convolution',{}, ...
+    {[name '(s)=' product '=' latexCalcul(X)],['R_0=\bigcap_k R_k,\quad ' etiquetteRegion(bounds)]})];
+side='';
+if all(strcmp(sides,'causal')), side='causal'; end
+if all(strcmp(sides,'anticausal')), side='anticausal'; end
 end
 
 function [raw,frequency]=saisieReponse(raw,step)

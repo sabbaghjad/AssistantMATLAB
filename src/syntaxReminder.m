@@ -68,6 +68,8 @@ elseif strcmp(notion,'Laplace')
         else
             lines=[{'H(s)=1/((s+1)*(s+2)); rocMin=-1'; 'Entrée automatique : x(t)=u(t).'}; lines];
         end
+    elseif strcmp(operation,'Directe')
+        lines=[lines; {'(exp(-t)*u(t))@(exp(-2*t)*u(t))'; 'Convolution : saisir les signaux de chaque côté de @.'}];
     elseif strcmp(operation,'Inverse')
         lines=[lines; {'Sans support ni RdC : toutes les branches.'; ...
             'Pour une bande : ; rocMin=-1; rocMax=2'}];
@@ -87,7 +89,8 @@ if strcmp(notion,'Z') && strcmp(operation,'Inverse')
 end
 if strcmp(notion,'Z') && strcmp(operation,'Directe')
     lines=[lines; {'; condition=|a|<1'; '; condition=a~=0'; ...
-        'Répéter condition= pour chaque relation.'; 'Ex. x[n]=a^|n|; condition=|a|<1'}];
+        'Répéter condition= pour chaque relation.'; 'Ex. x[n]=a^|n|; condition=|a|<1'; ...
+        'delta[n-2]@(0.5^n*u[n])   convolution'}];
 end
 if strcmp(notion,'Z') && strcmp(operation,'Fonction de transfert')
     lines={'Système au repos initial'; 'Y(z) : sortie, X(z) : entrée'; ...

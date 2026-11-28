@@ -1,6 +1,9 @@
 function testerDensite
 fig=AssistantMATLAB; cleanup=onCleanup(@() delete(fig));
-op=findall(fig,'Type','uidropdown','Value','Directe'); op.Value='Densité spectrale d’énergie'; op.ValueChangedFcn(op,[]);
+op=findall(fig,'Type','uidropdown','Value','Directe');
+op.Value='Énergie'; op.ValueChangedFcn(op,[]);
+method=findall(fig,'Type','uidropdown','Tag','zInterpretation');
+method.Value='densite';
 box=findall(fig,'Tag','equationSignal'); run=findall(fig,'Text','RESOUDRE');
 assert(strcmp(box.Value,'A*exp(-a*t)*(u(t)-u(t-1))'));
 answerTab=findall(fig,'Type','uitab','Title','Réponse');

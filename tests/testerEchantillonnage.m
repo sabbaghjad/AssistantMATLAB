@@ -5,37 +5,85 @@ cleanup=onCleanup(@() delete(fig));
 op=findall(fig,'Type','uidropdown','Value','Directe');
 answerTab=findall(fig,'Type','uitab','Title','Réponse');
 run=findall(fig,'Text','RESOUDRE');
-cases={
-    'Énergie par Parseval','sinc(t)',{'\pi\,\Pi_{2}','<\infty'},[]
-    'Énergie par Parseval','2*sinc(3*t)',{'\Pi_{6}','<\infty'},[]
-    'Énergie par Parseval','omega0*sinc(omega0*t)^2',{'\Lambda_{','\omega_0','<\infty'},[]
-    'Énergie par Parseval','2*sinc(3*t)^2',{'\Lambda_{12}','<\infty'},[]
-    'Échantillonnage','omega0*sinc(omega0*t)^2',{'\frac{\pi}{T_e}','\sum_{k=-\infty}^{\infty}'},[]
-    'Échantillonnage','2*sinc(3*t)^2',{'\Lambda_{12}','\sum_{k=-\infty}^{\infty}'},[]
-    'Comparer les spectres','omega0*sinc(omega0*t)^2',{ },[4 1 2]
-    'Comparer les spectres','2*sinc(3*t)^2; r=5,1.5',{ },[5 1.5]
-    'Restitution','omega0*sinc(omega0*t)^2',{'x_r(t)','\mathrm{sinc}^{2}','\mathrm{sinc}\left('},[4 2]
-    'Restitution','2*sinc(3*t)^2; r=5,1,3',{'x_r(t)','\mathrm{sinc}^{2}','\int_{-\frac{\omega_e}{2}}'},[5 1 3]
+box=findall(fig,'Tag','equationSignal');
+op.Value='Énergie'; op.ValueChangedFcn(op,[]);
+method=findall(fig,'Type','uidropdown','Tag','zInterpretation');
+method.Value='parseval';
+energyCases={
+    'sinc(t)',{'\pi\,\Pi_{2}','<\infty'}
+    '2*sinc(3*t)',{'\Pi_{6}','<\infty'}
+    'omega0*sinc(omega0*t)^2',{'\Lambda_{','\omega_0','<\infty'}
+    '2*sinc(3*t)^2',{'\Lambda_{12}','<\infty'}
 };
-for i=1:size(cases,1)
-    operation=cases{i,1}; raw=cases{i,2}; ratios=cases{i,4};
-    op.Value=operation;
-    op.ValueChangedFcn(op,[]);
-    box=findall(fig,'Type','uieditfield','Visible','on');
-    box.Value=raw;
+for k=1:size(energyCases,1)
+    box.Value=energyCases{k,1}; run.ButtonPushedFcn(run,[]);
+    verifierReponse(fig,answerTab,energyCases{k,2},box.Value);
+    assert(isempty(findall(fig,'Type','line')));
+end
+
+op.Value='Échantillonnage'; op.ValueChangedFcn(op,[]);
+sampleCases={
+    'omega0*sinc(omega0*t)^2',{'\frac{\pi}{T_e}','\sum_{k=-\infty}^{\infty}'}
+    '2*sinc(3*t)^2',{'\Lambda_{12}','\sum_{k=-\infty}^{\infty}'}
+};
+for k=1:size(sampleCases,1)
+    box.Value=sampleCases{k,1}; run.ButtonPushedFcn(run,[]);
+    verifierReponse(fig,answerTab,sampleCases{k,2},box.Value);
+end
+
+for spacing=[4 2]
+    box.Value=sprintf('X(omega)=trian(omega,4); omegae=%g',spacing);
     run.ButtonPushedFcn(run,[]);
-    answer=findall(answerTab,'Type','uilabel');
-    assert(isempty(findall(fig,'Text','Resolution impossible avec les donnees actuelles')),raw);
-    for fragment=cases{i,3}
-        assert(any(contains(string(answer.Text),fragment{1})),raw);
+    verifierReponse(fig,answerTab,{'X_e(\omega)','\sum_{k=-\infty}^{\infty}'},box.Value);
+    line=findall(fig,'Type','line');
+    assert(isscalar(line));
+    expected=spacing/(2*pi)*sommeTriangles(line.XData,spacing);
+    assert(max(abs(line.YData-expected))<1e-11);
+end
+
+op.Value='Comparer les spectres'; op.ValueChangedFcn(op,[]);
+for rates={[4 1 2],[5 1.5]}
+    ratios=rates{1};
+    spectra=arrayfun(@(rate)sprintf('repliquesSpectre(trian(omega,4),%g)',rate), ...
+        ratios,'UniformOutput',false);
+    box.Value=strjoin(spectra,'; '); run.ButtonPushedFcn(run,[]);
+    assert(isempty(findall(fig,'Text','Resolution impossible avec les donnees actuelles')));
+    assert(numel(findall(fig,'Type','line'))==numel(ratios));
+    [~,curves]=comparerSpectres(box.Value);
+    for k=1:numel(ratios)
+        expected=ratios(k)/(2*pi)*sommeTriangles(curves(k).w,ratios(k));
+        assert(max(abs(curves(k).y-expected))<1e-11);
     end
-    [~,curves]=fourierEchantillonnage(raw,operation);
-    assert(numel(findall(fig,'Type','line'))==numel(ratios),raw);
-    for j=1:numel(ratios)
-        r=ratios(j); w=curves(j).w;
-        expected=sum(max(0,1-abs(w-(-12:12)'*r)/2),1);
-        if strcmp(operation,'Restitution'), expected(abs(w)>r/2)=0; end
-        assert(max(abs(curves(j).y-expected))<1e-11,raw);
+end
+
+% Le parcours de restitution passe maintenant par Fourier inverse avec un filtre.
+op.Value='Inverse'; op.ValueChangedFcn(op,[]);
+for spacing=[4 2 1]
+    [~,~,~,sampled]=fourierEchantillonnage( ...
+        sprintf('X(omega)=trian(omega,4); omegae=%g',spacing),'Échantillonnage',{},false);
+    box.Value=[sampled '*rect(omega,omegae)']; run.ButtonPushedFcn(run,[]);
+    verifierReponse(fig,answerTab,{'x(t)='},box.Value);
+    [~,~,data]=fourierInverse(box.Value,{},true);
+    t=data.t;
+    v=spacing*t/2;
+    if spacing==4
+        expected=2/pi^2*sinc(t/pi).^2;
+    else
+        expected=spacing/(2*pi^2)*sinc(v/pi);
+    end
+    assert(data.canPlot && max(abs(data.x-expected))<1e-11,box.Value);
+end
+
+% Conserver la comparaison numérique des anciens cas de restitution.
+for scenario={'omega0*sinc(omega0*t)^2',[4 2]; '2*sinc(3*t)^2; r=5,1,3',[5 1 3]}.'
+    [~,curves]=fourierEchantillonnage(scenario{1},'Restitution');
+    ratios=scenario{2};
+    assert(numel(curves)==numel(ratios));
+    for k=1:numel(ratios)
+        w=curves(k).w;
+        expected=sommeTriangles(w,ratios(k));
+        expected(abs(w)>ratios(k)/2)=0;
+        assert(max(abs(curves(k).y-expected))<1e-11);
     end
 end
 % Les deux égalités du TP dans la bande de restitution.
@@ -45,12 +93,11 @@ assert(abs(trapz(curves(2).w,curves(2).y)-2)<0.02);
 inside=abs(curves(2).w)<1;
 assert(max(abs(curves(2).y(inside)-1))<1e-12);
 
-signal='omega0*sinc(omega0*t)^2';
+signal='sinc(t)^2';
 [~,~,~,triangle]=fourierEchantillonnage(signal,'Énergie par Parseval');
-[~,~,~,replica]=fourierEchantillonnage(triangle,'Échantillonnage');
-spec=strrep(replica,',we)',',4wo)');
+[~,~,~,spec]=fourierEchantillonnage([triangle '; omegae=4'],'Échantillonnage');
 [~,curve]=comparerSpectres(spec);
-assert(numel(curve)==1 && abs(max(curve.y)-1)<1e-12);
+assert(isscalar(curve) && max(abs(curve.y-2*sommeTriangles(curve.w,4)))<1e-12);
 op.Value='Comparer les spectres'; op.ValueChangedFcn(op,[]);
 box=findall(fig,'Type','uieditfield','Visible','on');
 box.Value=['X(w)=sin(w);Y(w)=cos(w);Z(w)=exp(-w^2);W(w)=w;V(w)=0'];
@@ -114,4 +161,16 @@ assert(abs(diff(long.time(1,[1 end]))-55)<1e-10 && isequal(d.spectrum,long.spect
 [~,~,one]=fourierPeriodisation(strrep(input,'n=1,0,1','n=1'));
 [~,~,central]=fourierPeriodisation(strrep(input,'n=1,0,1','n=0'));
 assert(max(abs(d.time(2:end,:)-2*one.time(2:end,:)-central.time(2:end,:)),[],'all')<1e-10);
+end
+
+function verifierReponse(fig,answerTab,fragments,input)
+assert(isempty(findall(fig,'Text','Resolution impossible avec les donnees actuelles')),input);
+answer=findall(answerTab,'Type','uilabel');
+for fragment=fragments
+    assert(any(contains(string(answer.Text),fragment{1})),input);
+end
+end
+
+function values=sommeTriangles(w,spacing)
+values=sum(max(0,1-abs(w-(-12:12)'*spacing)/2),1);
 end

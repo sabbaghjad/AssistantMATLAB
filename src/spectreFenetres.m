@@ -29,6 +29,6 @@ for tr=sol.terms
     else
         pieces{end+1}=char(term);
     end
-copy=strjoin(pieces,'+');
 end
+copy=strjoin(pieces,'+');
 end

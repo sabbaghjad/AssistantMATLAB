@@ -8,6 +8,6 @@ Application MATLAB en français pour étudier les signaux et les systèmes. Elle
 2. Exécuter `AssistantMATLAB` dans la fenêtre de commande.
 3. Choisir la notion et l’opération, saisir l’expression puis cliquer sur **Résoudre**.
 
-Le projet est testé sous MATLAB R2026a avec Symbolic Math Toolbox et Signal Processing Toolbox. En **Z → Inverse**, le bouton **Éditeur d’équation** permet de composer la formule. MathLive et ses polices sont inclus et fonctionnent hors ligne.
+Le projet est testé sous MATLAB R2026a avec Symbolic Math Toolbox et Signal Processing Toolbox.
 
 Les PDF, les corrigés et les notes de travail liées au cours sont conservés en local. Le code du dépôt suffit pour lancer l’application.

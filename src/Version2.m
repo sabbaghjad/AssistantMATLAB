@@ -11,14 +11,14 @@ function figureUI = Version2
 % fractions rationnelles a poles simples en inverse (Z/Laplace).
 % Attention : les transformees de Laplace et Z sont BILATERALES ici.
 
-    figureUI = uifigure('Name','AssistantMATLAB — ELE-265', ...
+    figureUI = uifigure('Name','MATLAB', ...
         'Position',[75 65 1370 820], 'Color',[0.96 0.97 0.99]);
     main = uigridlayout(figureUI,[2 2]);
     main.ColumnWidth = {365,'1x'};
     main.RowHeight = {58,'1x'};
     main.Padding = [14 14 14 14];
     main.ColumnSpacing = 12;
-    titleLabel = uilabel(main,'Text','ASSISTANT DE TRANSFORMEES  |  ELE-265', ...
+    titleLabel = uilabel(main,'Text','MATLAB', ...
         'FontWeight','bold','FontSize',21,'FontColor',[0.12 0.22 0.42]);
     titleLabel.Layout.Row=1;
     titleLabel.Layout.Column=2;
@@ -51,11 +51,7 @@ function figureUI = Version2
     interpretationBox=uidropdown(interpretationGrid,'Tag','zInterpretation', ...
         'Items',{'Réponse impulsionnelle','Réponse à l’échelon','Suite quelconque'}, ...
         'ItemsData',{'impulsion','echelon','suite'},'Value','impulsion');
-    equationHeader=uigridlayout(left,[1 2], ...
-        'ColumnWidth',{'1x','fit'},'Padding',[0 0 0 0]);
-    uilabel(equationHeader,'Text','Équation du problème','FontWeight','bold');
-    equationEditorButton=uibutton(equationHeader,'Text','Éditeur d’équation', ...
-        'Tag','visualEquationButton','Visible','off','ButtonPushedFcn',@openEquationEditor);
+    uilabel(left,'Text','Équation du problème','FontWeight','bold');
     equationBox = uieditfield(left,'text','Tag','equationSignal');
     lastDrawn='';
     taskKey={};
@@ -67,10 +63,10 @@ function figureUI = Version2
     formGrid.Padding=[0 0 0 0];
     formNames={'Directe I','Directe II','Cascade','Parallèle'};
     formBoxes=gobjects(1,numel(formNames));
-    for k=1:numel(formNames)
-        formBoxes(k)=uicheckbox(formGrid,'Text',formNames{k},'Value',k>1);
+    for formIndex=1:numel(formNames)
+        formBoxes(formIndex)=uicheckbox(formGrid,'Text',formNames{formIndex},'Value',formIndex>1);
     end
-    runButton=uibutton(left,'push','Text','RESOUDRE', ...
+    uibutton(left,'push','Text','RESOUDRE', ...
         'FontSize',16,'FontWeight','bold','ButtonPushedFcn',@solve);
     foot=uilabel(left,'Text','Ex. ; T=11; nb=3; n=-1,0,1', ...
         'FontSize',11,'FontColor',[0.38 0.44 0.53]);
@@ -141,7 +137,6 @@ function figureUI = Version2
         else
             operationBox.Items={'Directe','Inverse','Réponse à une entrée','Réponse à l’échelon','Équation différentielle'};
         end
-        equationEditorButton.Visible=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Inverse');
         currentTask={modeBox.Value,operationBox.Value};
         if isequal(currentTask,taskKey), return; end
         taskKey=currentTask;
@@ -287,20 +282,6 @@ function figureUI = Version2
         end
     end
 
-
-    function openEquationEditor(~,~)
-        editeurEquation(figureUI,@insertEquation);
-    end
-
-    function insertEquation(expression)
-        current=char(equationBox.Value);
-        separator=find(current==';',1);
-        if isempty(separator), separator=numel(current)+1; end
-        assignment=find(current(1:separator-1)=='=',1);
-        if isempty(assignment), assignment=0; end
-        equationBox.Value=[current(1:assignment) expression current(separator:end)];
-    end
-
     function drawWindow(~,~)
         editeurSignal(figureUI,equationBox.Value,@setSignal,@solve);
     end
@@ -320,8 +301,8 @@ function figureUI = Version2
         for k=1:numel(rows)
             if strcmp(rows{k}{1},'title') && numel(rows)>1 && ~strcmp(rows{k}{2},'Resolution impossible avec les donnees actuelles')
                 number=number+1;
-                title=regexprep(rows{k}{2},'^(?:Etape \d+\s*-\s*|\d+\.\s*)','');
-                rows{k}{2}=sprintf('Étape %d · %s',number,title);
+                stepTitle=regexprep(rows{k}{2},'^(?:Etape \d+\s*-\s*|\d+\.\s*)','');
+                rows{k}{2}=sprintf('Étape %d · %s',number,stepTitle);
             end
             if strcmp(rows{k}{1},'eq')
                 rows{k}{2}=notationCours(rows{k}{2});
@@ -691,7 +672,7 @@ function figureUI = Version2
             if strcmp(operationBox.Value,'Directe')
                 R=solveDirect(E,info,t,n,s,z,w);
             else
-                R=solveInverse(E,info,s,z);
+                R=solveInverse(E,info,z);
             end
             writeRows(R);
             tabs.SelectedTab=textTab;
@@ -829,7 +810,7 @@ function figureUI = Version2
         for k=1:count, axesSpec(k)=uiaxes(spectrumGrid); end
     end
     function showProperties(raw,info)
-        [x,X,steps,conditions,lines]=fourierProprietes(raw,info.parameters);
+        [~,X,steps,conditions]=fourierProprietes(raw,info.parameters);
         copyText=['X(w)=' char(subs(X,sym('omega','real'),sym('w')))];
         if contains(raw,';'), lhs='y'; else, lhs='x'; end
         R=steps;
@@ -995,10 +976,10 @@ function figureUI = Version2
     function R=solveDirect(E,info,t,n,s,z,w)
         mode=modeBox.Value;
         if strcmp(mode,'Z')
-            v=n; lhs='x[n]'; out='X(z)';
+            v=n; out='X(z)';
             if has(E,t), error('Pour la transformee en Z, utilise n comme variable de la suite.');end
         else
-            v=t; lhs='x(t)';
+            v=t;
             if has(E,n), error('Pour Fourier/Laplace, utilise t comme variable du signal.');end
             if strcmp(mode,'Fourier'), out='X(\omega)';
             else, out='X(s)';end
@@ -1185,9 +1166,9 @@ function figureUI = Version2
     % --------------------------------------------------------------
     % INVERSE : FRACTIONS PARTIELLES ET ROC SELON LES CORRIGES
     % --------------------------------------------------------------
-    function R=solveInverse(E,info,s,z)
+    function R=solveInverse(E,info,z)
         mode=modeBox.Value;
-        [b,a]=rationalCoefficients(E,mode,s,z);
+        [b,a]=rationalCoefficients(E,mode,z);
         if strcmp(mode,'Z')
             if exist('residuez','file')~=2
                 error('residuez est necessaire (Signal Processing Toolbox).');
@@ -1297,7 +1278,7 @@ function figureUI = Version2
             if ~isempty(rocTab), drawROC(p,lo,hi,mode); end
         end
     end
-    function [b,a]=rationalCoefficients(E,mode,s,z)
+    function [b,a]=rationalCoefficients(E,mode,z)
         if strcmp(mode,'Z')
             q=sym('q');
             Et=simplify(subs(E,z,1/q));

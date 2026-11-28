@@ -8,8 +8,12 @@ assert(strcmp(eq.Value,'-rect(t+3.5,3)+trian(t-1,4)'));
 operation=findall(fig,'Type','uidropdown','Value','Directe');
 assert(isscalar(operation));
 answer=findall(findall(fig,'Type','uitab','Title','Réponse'),'Type','uilabel');
-operation.Value='Énergie par Parseval'; operation.ValueChangedFcn(operation,[]);
-assert(strcmp(eq.Value,'sinc(t)'));
+operation.Value='Énergie'; operation.ValueChangedFcn(operation,[]);
+method=findall(fig,'Type','uidropdown','Tag','zInterpretation');
+assert(isscalar(method) && any(strcmp(method.Items,'Parseval')));
+method.Value='parseval';
+eq.Value='sinc(t)'; button.ButtonPushedFcn(button,[]);
+assert(any(startsWith(string(answer.Text),'$E_x=') & contains(string(answer.Text),'\pi')));
 operation.Value='Directe'; operation.ValueChangedFcn(operation,[]);
 % Premier calcul sur une session neuve sans exemple sélectionné.
 eq.Value='2*cos(3*t)*rect(t+1,4)'; button.ButtonPushedFcn(button,[]);
@@ -57,13 +61,16 @@ for form={'T*trian(t,2*T)','T*rect(t,2*T)-T*trian(t,2*T)'}
     expected=arrayfun(@(v) integral(@(t) f(t).*exp(-1i*v*t),-3,3,'Waypoints',0),w);
     assert(max(abs(Y-expected))<1e-9);
 end
-% Paramètre symbolique libre, puis valeur exclusivement graphique via le bouton +.
+% Un triangle symbolique donne une formule, puis les valeurs numériques permettent le tracé.
 eq.Value='T*trian(t,2*T)';
 button.ButtonPushedFcn(button,[]);
 assert(isempty(findall(fig,'Type','line')));
-eq.Value='T*trian(t,2*T); trace=T=4'; button.ButtonPushedFcn(button,[]);
+eq.Value='4*trian(t,8)'; button.ButtonPushedFcn(button,[]);
 assert(numel(findall(fig,'Type','line'))==5);
-assert(any(contains(string(answer.Text),'T^2')));
+axes=findall(fig,'Type','axes');
+moduleAxes=axes(arrayfun(@(ax) strcmp(ax.Title.String,'Module'),axes));
+magnitude=findall(moduleAxes,'Type','line');
+assert(isscalar(magnitude) && abs(magnitude.YData(magnitude.XData==0)-16)<1e-12);
 a=fourierFenetres('sin(3*t)*[u(t+2)-u(t-4)]'); assert(a.terms.center==1 && a.terms.width==6);
 for form={'sinc(t)','sincpi(t)','5*sinc(3*t)'}
     c=fourierFenetres(form{1});

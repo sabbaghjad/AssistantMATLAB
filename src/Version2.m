@@ -72,7 +72,7 @@ function figureUI = Version2
     end
     runButton=uibutton(left,'push','Text','RESOUDRE', ...
         'FontSize',16,'FontWeight','bold','ButtonPushedFcn',@solve);
-    foot=uilabel(left,'Text','Ex. ; T=11; nb=3; n=-1,0,1 ou ; param=a=4; trace=b=2', ...
+    foot=uilabel(left,'Text','Ex. ; T=11; nb=3; n=-1,0,1', ...
         'FontSize',11,'FontColor',[0.38 0.44 0.53]);
     foot.WordWrap='on';
     syntaxPanel=uipanel(left,'Title','Aide-mémoire de saisie');
@@ -97,7 +97,7 @@ function figureUI = Version2
         'HorizontalAlignment','left','VerticalAlignment','top');
     textTab=uitab(tabs,'Title','Démarche');
     graphTab=uitab(tabs,'Title','Signal temporel');
-    rocTab=uitab(tabs,'Title','Poles et ROC');
+    rocTab=[];
     blocksTab=[];
     textGrid=uigridlayout(textTab,[1 1]);
     textGrid.RowHeight={'fit'};
@@ -114,18 +114,14 @@ function figureUI = Version2
     zPlot=[];
     laplacePlot=[];
     graphAx=uiaxes(graphGrid);
-    rocGrid=uigridlayout(rocTab,[2 1]);
-    rocGrid.RowHeight={0,'1x'};
-    laplaceRocBox=uidropdown(rocGrid,'Tag','laplaceRocBranch','Items',{'RdC'}, ...
-        'Visible','off','ValueChangedFcn',@refreshZ);
-    rocAx=uiaxes(rocGrid);
+    rocGrid=[];
+    laplaceRocBox=[];
+    rocAx=[];
     title(graphAx,'Graphique facultatif');
-    title(rocAx,'Poles / region de convergence');
 
-    spectraTab=uitab(tabs,'Title','Spectre de Fourier');
-    spectrumGrid=uigridlayout(spectraTab,[2 2]);
-    axesSpec=gobjects(1,4);
-    for idx=1:4, axesSpec(idx)=uiaxes(spectrumGrid); end
+    spectraTab=[];
+    spectrumGrid=[];
+    axesSpec=gobjects(1,0);
     updateHints([],[]);
     writeRows({{'title','Bienvenue'}, ...
         {'text','1) Choisis Fourier, Laplace ou Z et directe ou inverse.'}, ...
@@ -136,7 +132,8 @@ function figureUI = Version2
     % INTERFACE : AJOUT ET SUPPRESSION D'INFORMATIONS FACULTATIVES
     % --------------------------------------------------------------
     function updateHints(~,~)
-        if strcmp(modeBox.Value,'Fourier')
+        isFourier=strcmp(modeBox.Value,'Fourier');
+        if isFourier
             operationBox.Items={'Directe','Inverse','Énergie', ...
                 'Échantillonnage','Comparer les spectres'};
         elseif strcmp(modeBox.Value,'Z')
@@ -149,6 +146,32 @@ function figureUI = Version2
         if isequal(currentTask,taskKey), return; end
         taskKey=currentTask;
         if ~isempty(blocksTab), delete(blocksTab); blocksTab=[]; end
+        if isFourier && isempty(spectraTab)
+            spectraTab=uitab(tabs,'Title','Spectre de Fourier');
+            spectrumGrid=uigridlayout(spectraTab,[2 2]);
+            configureSpectrum(4);
+        elseif ~isFourier && ~isempty(spectraTab)
+            if isequal(tabs.SelectedTab,spectraTab), tabs.SelectedTab=answerTab; end
+            delete(spectraTab);
+            spectraTab=[];
+            spectrumGrid=[];
+            axesSpec=gobjects(1,0);
+        end
+        if ~isFourier && isempty(rocTab)
+            rocTab=uitab(tabs);
+            rocGrid=uigridlayout(rocTab,[2 1]);
+            laplaceRocBox=uidropdown(rocGrid,'Tag','laplaceRocBranch','Items',{'RdC'}, ...
+                'Visible','off','ValueChangedFcn',@refreshZ);
+            rocAx=uiaxes(rocGrid);
+            title(rocAx,'Poles / region de convergence');
+        elseif isFourier && ~isempty(rocTab)
+            if isequal(tabs.SelectedTab,rocTab), tabs.SelectedTab=answerTab; end
+            delete(rocTab);
+            rocTab=[];
+            rocGrid=[];
+            laplaceRocBox=[];
+            rocAx=[];
+        end
         filterTask=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Réalisation de filtre');
         zTransform=strcmp(modeBox.Value,'Z') && ismember(operationBox.Value,{'Directe','Inverse'});
         energyTask=strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Énergie');
@@ -172,7 +195,9 @@ function figureUI = Version2
         left.RowHeight{10}=0; left.RowHeight{9}=37;
         if filterTask, left.RowHeight{10}=58; left.RowHeight{9}=0; end
         zPlot=[]; laplacePlot=[];
-        rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
+        if ~isempty(rocTab)
+            rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
+        end
         zReplies={}; copyBranch.Visible='off'; answerGrid.RowHeight{2}=0;
         copyButton.Enable='off';
         if strcmp(modeBox.Value,'Z')
@@ -182,7 +207,7 @@ function figureUI = Version2
             graphTab.Title='Signal temporel'; rocTab.Title='Pôles-zéros et RdC';
             graphGrid.RowHeight={32,'1x'};
         else
-            graphTab.Title='Signal temporel'; rocTab.Title='Poles et ROC';
+            graphTab.Title='Signal temporel';
             graphGrid.RowHeight={0,'1x'};
         end
         if strcmp(modeBox.Value,'Fourier')
@@ -243,12 +268,10 @@ function figureUI = Version2
         equationBox.Value=suggestion;
         if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe')
             foot.Text='Ex. ; T=11; nb=3; n=-1,0,1';
-        elseif strcmp(modeBox.Value,'Fourier') && ismember(operationBox.Value,{'Inverse','Énergie'})
-            foot.Text='';
         elseif strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Échantillonnage')
             foot.Text='Ex. ; omegae=4';
         else
-            foot.Text='Ex. ; param=a=4; trace=b=2';
+            foot.Text='';
         end
         syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value);
         lastDrawn='';
@@ -343,13 +366,18 @@ function figureUI = Version2
     end
     function solve(~,~)
         zPlot=[]; laplacePlot=[];
-        rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
+        if ~isempty(rocTab)
+            rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
+            cla(rocAx);
+        end
         zReplies={}; copyBranch.Visible='off'; answerGrid.RowHeight{2}=0;
         solvedInput=equationBox.Value;
         copyText=''; copyButton.Enable='off'; copyButton.Text='Copier pour la saisie';
-        configureSpectrum(4);
-        cla(graphAx); xlim(graphAx,'auto'); cla(rocAx);
-        for ax=axesSpec, cla(ax); end
+        if ~isempty(spectraTab)
+            configureSpectrum(4);
+            for ax=axesSpec, cla(ax); end
+        end
+        cla(graphAx); xlim(graphAx,'auto');
         try
             if strcmp(modeBox.Value,'Fourier') && ismember(operationBox.Value,{'Inverse','Énergie'}) && ...
                     contains(equationBox.Value,';')
@@ -1266,7 +1294,7 @@ function figureUI = Version2
         R=add(R,'eq',[name '=' rhs]);
         if drawBox.Value
             drawInverse(r,p,k,side,mode);
-            drawROC(p,lo,hi,mode);
+            if ~isempty(rocTab), drawROC(p,lo,hi,mode); end
         end
     end
     function [b,a]=rationalCoefficients(E,mode,s,z)

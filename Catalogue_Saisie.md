@@ -29,7 +29,6 @@ Le premier argument reprend ce qui est entre parenthèses. Le deuxième reprend 
 | Saisie | Après le point-virgule |
 | --- | --- |
 | Spectre seul ou préfixé par `X(omega)=`. Le spectre compatible copié depuis Directe peut être collé tel quel. | Aucune option. |
-| Pour la restitution, colle le spectre copié depuis Échantillonnage et ajoute `*rect(omega,omegae)`. Renseigne `omegae` dans Échantillonnage ou indique la largeur du filtre directement, par exemple `*rect(omega,4*omega0)`. | Aucune option. |
 
 ## Fourier → Énergie
 
@@ -52,3 +51,135 @@ Le premier argument reprend ce qui est entre parenthèses. Le deuxième reprend 
 | Un spectre saisi ou copié depuis **Directe** ou **Échantillonnage**. | Colle le spectre suivant. Un graphique par spectre, dans l’ordre de saisie. |
 
 Les spectres symboliques donnent un croquis.
+
+## Z → Directe
+
+| Après le point-virgule | Rôle |
+| --- | --- |
+| `support=causal` ou `support=n>=0` | Indique un support à partir de n = 0. |
+| `support=anticausal` ou `support=n<0` | Indique un support pour n < 0. |
+| `condition=abs(a)<1` | Hypothèse de l’énoncé. Répéter `condition=` au besoin. |
+| `intervalle=-5,12` | Bornes du tracé en indices n. |
+
+## Z → Inverse
+
+| Après le point-virgule | Rôle |
+| --- | --- |
+| `support=causal` ou `support=n>=0` | Sélectionne la suite causale. |
+| `support=anticausal` ou `support=n<0` | Sélectionne la suite anticausale. |
+| `support=bilateral` | Sélectionne les branches bilatérales. |
+| `rocMin=1/2` | Rayon intérieur exact de la RdC. |
+| `rocMax=2` | Rayon extérieur exact de la RdC. |
+| `condition=abs(a)<1` | Hypothèse de l’énoncé. Répéter `condition=` au besoin. |
+| `intervalle=-5,12` | Bornes du tracé en indices n. |
+
+## Z → Fonction de transfert
+
+| Avant le point-virgule | Après le point-virgule |
+| --- | --- |
+| Transformée de la sortie, par exemple `Y(z)=1/(1-q/2)`. | Transformée de l’entrée, par exemple `X(z)=1`. |
+
+L’ordre des deux expressions est libre. `q` désigne `z^(-1)`.
+
+## Z → Réalisation de filtre
+
+| Avant le point-virgule | Après le point-virgule |
+| --- | --- |
+| Fonction de transfert rationnelle, par exemple `H(z)=1/(1-0.49*q^2)`, avec `q=z^(-1)`. Le préfixe `H(z)=` est facultatif. | Aucune option. |
+
+Coche au moins une forme dans l’interface parmi **Directe I**, **Directe II**, **Cascade** et **Parallèle**.
+
+## Z → Équation aux différences
+
+| Avant le point-virgule | Après le point-virgule |
+| --- | --- |
+| Récurrence avec `y[n]` et ses retards à gauche, excitation à droite. Ex. `y[n]+6*y[n-1]+8*y[n-2]=8*delta[n]`. | `y[-1]=5; y[-2]=2` pour les conditions initiales. Indique chaque valeur requise, même si elle vaut zéro. Ajoute `intervalle=0,12` pour choisir les indices du tracé. |
+
+## Laplace → Directe
+
+| Après le point-virgule | Rôle |
+| --- | --- |
+| `support=causal` ou `support=t>=0` | Indique un support pour `t>=0`. |
+| `support=anticausal` ou `support=t<=0` | Indique un support pour `t<=0`. |
+| `condition=a>0` | Hypothèse de l’énoncé. Répète `condition=` au besoin. |
+| `intervalle=-6,10` | Bornes du tracé temporel. |
+
+Pour un signal bilatéral, indique le support dans l’expression. L’application calcule la RdC à partir du signal.
+
+## Laplace → Inverse
+
+| Après le point-virgule | Rôle |
+| --- | --- |
+| `support=causal` ou `support=t>=0` | Indique un support pour `t>=0`. |
+| `support=anticausal` ou `support=t<=0` | Indique un support pour `t<=0`. |
+| `support=bilateral` | Sélectionne les branches bilatérales. |
+| `rocMin=-1` | Borne gauche de la RdC sur Re(s). |
+| `rocMax=2` | Borne droite de la RdC sur Re(s). |
+| `condition=a>0` | Hypothèse de l’énoncé. Répète `condition=` au besoin. |
+| `intervalle=-6,10` | Bornes du tracé temporel. |
+
+Sans support ni bornes de RdC, l’application affiche toutes les branches possibles.
+
+## Laplace → Réponse à une entrée
+
+Avant le point-virgule, saisis la fonction de transfert, par exemple `H(s)=1/((s+2)*(s-2))`.
+
+| Après le point-virgule | Rôle |
+| --- | --- |
+| `x(t)=u(t)` ou `X(s)=1/(s*(s-1))` | Entrée obligatoire, en temps ou sous forme de fraction rationnelle en `s`. Le préfixe `x(t)=` est facultatif et `X(s)=` identifie l’entrée en Laplace. |
+| `support=causal`, `support=anticausal` ou `support=bilateral` | Support de la réponse impulsionnelle du système. |
+| `rocMin=-2` | Borne gauche de la RdC de `H(s)` sur Re(s). |
+| `rocMax=2` | Borne droite de la RdC de `H(s)` sur Re(s). |
+| `stable` ou `instable` | Retient les RdC de `H(s)` compatibles avec la stabilité ou l’instabilité BIBO indiquée dans l’énoncé. |
+| `supportX=causal`, `supportX=anticausal` ou `supportX=bilateral` | Support de l’entrée fournie sous la forme `X(s)`. |
+| `rocMinX=0` | Borne gauche de la RdC de `X(s)` sur Re(s). |
+| `rocMaxX=1` | Borne droite de la RdC de `X(s)` sur Re(s). |
+| `condition=a>0` | Hypothèse de l’énoncé. Répète `condition=` au besoin. |
+| `intervalle=-6,10` | Bornes du tracé temporel. |
+
+## Laplace → Réponse à l’échelon
+
+Avant le point-virgule, saisis la fonction de transfert, par exemple `H(s)=1/((s+2)*(s-2))`. L’application utilise automatiquement l’entrée `x(t)=u(t)`.
+
+| Après le point-virgule | Rôle |
+| --- | --- |
+| `support=causal`, `support=anticausal` ou `support=bilateral` | Support de la réponse impulsionnelle du système. |
+| `rocMin=-2` | Borne gauche de la RdC de `H(s)` sur Re(s). |
+| `rocMax=2` | Borne droite de la RdC de `H(s)` sur Re(s). |
+| `stable` ou `instable` | Retient les RdC de `H(s)` compatibles avec la stabilité ou l’instabilité BIBO indiquée dans l’énoncé. |
+| `condition=a>0` | Hypothèse de l’énoncé. Répète `condition=` au besoin. |
+| `intervalle=-6,10` | Bornes du tracé temporel. |
+
+## Laplace → Équation différentielle
+
+Avant le point-virgule, saisis l’équation linéaire à coefficients constants, par exemple `y''(t)+3*y'(t)+2*y(t)=1`. Utilise une apostrophe par ordre de dérivation.
+
+| Après le point-virgule | Rôle |
+| --- | --- |
+| `y(0)=1` | Valeur initiale de `y` à droite de zéro. |
+| `y'(0)=1` | Valeur initiale de la dérivée première à droite de zéro, requise dès l’ordre 2. |
+| `condition=a>0` | Hypothèse de l’énoncé. Répète `condition=` au besoin. |
+| `intervalle=0,10` | Bornes du tracé temporel. La borne de début doit être positive ou nulle. |
+
+Pour une équation d’ordre N, indique toutes les valeurs de `y` et de ses dérivées jusqu’à l’ordre N − 1, même si elles valent zéro. Sépare chaque condition par un point-virgule. Tu peux aussi écrire `0+` à la place de `0`.
+
+## Syntaxe de saisie
+
+| Syntaxe | Rôle |
+| --- | --- |
+| `t`, `s`, `n`, `z` | Temps (s), variable de Laplace, indice discret et variable en Z. |
+| `omega` ou `w`, `omega0`, `omegae`, `phi` | Écritures de ω, ω₀, ωₑ et φ. |
+| `1i` | Unité imaginaire j. |
+| `(…)` | Arguments de fonctions et regroupements, comme `cos(2*t)` et `1/(s+2)`. |
+| `[…]` | Indices des signaux discrets en Z, comme `x[n]` et `y[n-1]`. |
+| `rect(t-c,L)` ou `rect(omega-c,L)` | Rectangle de centre `c` et de largeur totale `L`. |
+| `trian(t-c,L)` ou `trian(omega-c,L)` | Triangle de centre `c` et de largeur totale `L`. |
+| `sinc(t)` ou `sinc(B*t)` | Sinus cardinal. `B` règle l’échelle. |
+| `exp(-a*t)` | Exponentielle. |
+| `cos(b*t+phi)` ou `sin(b*t+phi)` | Cosinus ou sinus. `b` donne la pulsation et `phi` la phase. |
+| `abs(t)`, `abs(n)` ou `abs(X)` | Valeur absolue ou module. |
+| `u(t-c)`, `u(-t)`, `u[n]`, `u[-n-1]` | Échelons continus et discrets. |
+| `delta(t-T)` ou `delta[n-2]` | Impulsion à `t=T` ou à `n=2`. |
+| `h(t)@x(t)` | Convolution en Fourier. |
+| `diff(x(t),t,1)` | Dérivée en Fourier. Le dernier argument donne l’ordre. |
+| `y'(t)`, `y''(t), etc...` | Dérivées dans l’équation différentielle de Laplace. |

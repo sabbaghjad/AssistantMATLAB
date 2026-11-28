@@ -42,7 +42,8 @@ disp('Démarches communes et paires Z/Laplace validées.');
 formatTests={'Fourier','Directe','sqrt(2)*exp(-t)*u(t)',{'1{,}4142'}, {'\sqrt{2}'}; ...
     'Fourier','Inverse','0.5/(1+1i*w)',{'}{2}'}, {'0{,}5'}; ...
     'Laplace','Directe','0.5*exp(-sqrt(2)*t)*u(t)',{'1{,}4142'}, {'\sqrt{2}'}; ...
-    'Laplace','Inverse','1/(s+sqrt(2)); support=causal',{'1{,}4142'}, {'\sqrt{2}'}};
+    'Laplace','Inverse','1/(s+sqrt(2)); support=causal',{'1{,}4142'}, {'\sqrt{2}'}; ...
+    'Laplace','Directe','exp(1)*exp(-t)*u(t)',{'\mathrm{e}'}, {'2{,}7183'}};
 answer=findall(findall(fig,'Type','uitab','Title','Réponse'),'Type','uilabel');
 for i=1:size(formatTests,1)
     mode.Value=formatTests{i,1}; mode.ValueChangedFcn(mode,[]);
@@ -58,5 +59,13 @@ assert(strcmp(notationCours(['a=' latexCalcul(sym(111)/101)]),'a\approx 1{,}099'
 assert(contains(notationCours(formula),'1{,}4142') && contains(copy,'2^(1/2)') && ~contains(copy,'1.4142'));
 mixed=notationCours(latexCalcul(sym(3)/4+sym(1i)*sqrt(sym(2))));
 assert(contains(mixed,'\frac{3}{4}') && contains(mixed,'1{,}4142') && contains(mixed,'j'));
+piExact=sym(pi);
+assert(strcmp(latexCalcul(piExact/13),latex(piExact/13)));
+assert(strcmp(latexCalcul(exp(sym(2))),latex(exp(sym(2)))));
+assert(strcmp(latexCalcul(exp(sqrt(sym(2)))),latex(exp(sqrt(sym(2))))));
+assert(strcmp(latexCalcul(str2sym('catalan')),latex(str2sym('catalan'))));
+assert(strcmp(texteCalcul(piExact/13),'π/13'));
+mixed=notationCours(latexCalcul(piExact+sqrt(sym(2))));
+assert(contains(mixed,'\pi') && contains(mixed,'1{,}4142'));
 disp('Affichage des fractions simples et valeurs arrondies vérifié en Fourier et Laplace.');
 end

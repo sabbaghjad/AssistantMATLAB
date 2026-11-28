@@ -13,10 +13,13 @@ assert(direct || inverse,'Opération de Laplace inconnue.');
 if response
     tokens=regexp(char(input),';','split');
     stableToken=strcmpi(strtrim(tokens),'stable');
+    unstableToken=strcmpi(strtrim(tokens),'instable');
     systemStable=any(stableToken);
+    systemUnstable=any(unstableToken);
+    assert(~(systemStable && systemUnstable),'Choisir stable ou instable pour H(s), une seule indication à la fois.');
     inputOptions=regexprep(strtrim(tokens),'^(rocMin|rocMax|support)X(?=\s*=)','$1');
     forInput=~strcmp(strtrim(tokens),inputOptions);
-    input=strjoin(tokens(~(stableToken | forInput)),';');
+    input=strjoin(tokens(~(stableToken | unstableToken | forInput)),';');
     [~,inputInfo]=optionsEnonce(strjoin([{'X(s)'} inputOptions(forInput)],';'));
 end
 [raw,info]=optionsEnonce(input);
@@ -110,7 +113,7 @@ if response
         assert(~has(E(2),s),'Utiliser X(s)= pour une entrée dans le domaine de Laplace.');
     end
     [X,xBounds,xRows]=entreeLaplace(E(2),s,t,inputFrequency,inputInfo,inputBounds);
-    [S.X,candidates,details]=produitLaplace(E(1),X,xBounds,s,specified,info,systemStable,xRows);
+    [S.X,candidates,details]=produitLaplace(E(1),X,xBounds,s,specified,info,systemStable,systemUnstable,xRows);
     S.rows=[S.rows details];
     entire=false;
 elseif direct
@@ -222,15 +225,21 @@ else
 end
 end
 
-function [Y,bounds,rows]=produitLaplace(H,X,xBounds,s,specified,info,stable,xRows)
+function [Y,bounds,rows]=produitLaplace(H,X,xBounds,s,specified,info,stable,unstable,xRows)
 H=simplifyFraction(simplify(H));
 R=racinesLaplace(H,s,false);
 assert(R.rational,'Saisir une fonction de transfert rationnelle en s.');
 hBounds=regions(R.poles,specified,info);
+includesAxis=hBounds(:,1)<0 & hBounds(:,2)>0;
 if stable
-    keep=isAlways(hBounds(:,1)<0 & hBounds(:,2)>0,'Unknown','false');
+    keep=isAlways(includesAxis,'Unknown','false');
     assert(~R.improper && any(keep), ...
         'Aucune RdC admissible de H(s) ne rend ce système stable BIBO.');
+    hBounds=hBounds(keep,:);
+elseif unstable && ~R.improper
+    keep=isAlways(~includesAxis,'Unknown','false');
+    assert(any(keep), ...
+        'Aucune RdC admissible de H(s) ne donne une instabilité BIBO démontrable. Si les pôles sont symboliques, préciser leur signe avec condition=.');
     hBounds=hBounds(keep,:);
 end
 Y=simplifyFraction(H*X);
@@ -240,6 +249,10 @@ assert(RY.rational,'Le produit H(s)X(s) doit être rationnel pour calculer sa tr
 rows=[{{'eq',formuleFraction('H(s)',N,D)}} xRows];
 if stable
     rows{end+1}={'text','Le système est donné stable. On retient la RdC de H(s) qui contient l’axe imaginaire.'};
+elseif unstable && R.improper
+    rows{end+1}={'text','H(s) est impropre. La réponse impulsionnelle contient une dérivée de Dirac et le système est instable BIBO pour chaque RdC admissible.'};
+elseif unstable
+    rows{end+1}={'text','Le système est donné instable. On retient les RdC de H(s) qui excluent l’axe imaginaire.'};
 end
 rows=[rows etapeLaplace('convolution',{ 'y(t)=h(t)\circledast x(t)' }, ...
     {'Y(s)=H(s)X(s)',formule('Y(s)',Y)})];

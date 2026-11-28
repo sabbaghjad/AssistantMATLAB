@@ -35,6 +35,22 @@ S=transformeeLaplace('H(s)=1/(s-1)',echelon);
 assert(isequal([S.branches.bounds],sym([1 inf 0 1])));
 S=transformeeLaplace('H(s)=s; support=causal',echelon);
 verifier(S,dirac(t),[-inf inf]);
+S=transformeeLaplace('H(s)=1/(s-1); instable',echelon);
+verifier(S,(exp(t)-1)*u,[1 inf]);
+S=transformeeLaplace('H(s)=s; instable',echelon);
+verifier(S,dirac(t),[-inf inf]);
+S=transformeeLaplace('H(s)=1/(s^2-1); x(t)=exp(-2*abs(t)); instable',entree);
+assert(isequal(vertcat(S.branches.bounds),sym([1 2; -2 -1])));
+for invalid={'H(s)=1/(s+2); support=causal; instable', ...
+        'H(s)=1/(s+2); stable; instable'}
+    try
+        transformeeLaplace(invalid{1},echelon);
+        error('Une indication de stabilité contradictoire a été acceptée.');
+    catch err
+        assert(contains(err.message,'instable pour H(s)') || ...
+            contains(err.message,'Aucune RdC admissible de H(s)'),err.message);
+    end
+end
 try
     transformeeLaplace('H(s)=1/(s-2); x(t)=exp(t)*u(-t); support=causal',entree);
     error('Le calcul a accepté des RdC disjointes.');
@@ -82,7 +98,8 @@ input=findall(fig,'Tag','equationSignal');
 button=findall(fig,'Text','RESOUDRE');
 tabs=findall(fig,'Type','uitabgroup');
 frequencyInput='H(s)=1/(s+2); X(s)=1/s; support=causal; rocMinX=0';
-for example={entree,timeInput,'anticausale'; echelon,stepInput,'bilat'; entree,frequencyInput,'causale'}.'
+for example={entree,timeInput,'anticausale'; echelon,stepInput,'bilat'; ...
+        entree,frequencyInput,'causale'; echelon,'H(s)=1/(s-1); instable','causale'}.'
     op.Value=example{1}; op.ValueChangedFcn(op,[]);
     input.Value=example{2}; button.ButtonPushedFcn(button,[]);
     assert(strcmp(tabs.SelectedTab.Title,'Réponse'));

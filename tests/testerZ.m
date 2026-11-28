@@ -135,6 +135,11 @@ assert(isequal(delay.rocCarte{1}.bounds,[0 inf]) && ~delay.rocCarte{1}.includesZ
 assert(any(strcmp(delay.answers,'\mathrm{FIR}')) && any(strcmp(delay.answers,'\mathrm{Stable}')));
 impulseDelay=transformeeZ('delta[n-1]','Directe','impulsion');
 assert(strcmp(impulseDelay.branches.label,'|z|>0'));
+withPi=transformeeZ('pi*u[n]','Directe','suite');
+assert(contains(withPi.answers{1},'\pi') && ~contains(withPi.answers{1},'3{,}1416'));
+withE=transformeeZ('1/(1-exp(-1)*q); support=causal','Inverse');
+assert(contains(withE.answers{1},'\mathrm{e}') && ~contains(withE.answers{1},'0{,}3679'));
+assert(contains(withE.copy,'exp(-1)'));
 nearUnit=transformeeZ('1/(1-0.99996*q); support=causal','Inverse','impulsion');
 assert(startsWith(notationCours(nearUnit.branches.displayLabel),'|z|>1') && ...
     contains(nearUnit.branches.displayLabel,'\mathrm{exact}') && any(strcmp(nearUnit.answers,'\mathrm{Stable}')));
@@ -170,7 +175,7 @@ boxes=findall(fig,'Type','uidropdown');
 mode=boxes(arrayfun(@(b) any(strcmp(b.Items,'Fourier')),boxes));
 op=boxes(arrayfun(@(b) any(strcmp(b.Items,'Directe')),boxes));
 component=boxes(arrayfun(@(b) any(strcmp(b.Items,'Module')),boxes));
-branch=boxes(arrayfun(@(b) any(strcmp(b.Items,'RdC')),boxes));
+branch=boxes(arrayfun(@(b) isequal(b.Parent,component.Parent) && any(strcmp(b.Items,'RdC')),boxes));
 mode.Value='Z'; mode.ValueChangedFcn(mode,[]);
 box=findall(fig,'Tag','equationSignal'); run=findall(fig,'Text','RESOUDRE');
 interpretation=findall(fig,'Tag','zInterpretation');

@@ -157,7 +157,8 @@ middle=(x1+x2)/2;
 direction=sign(x2-x1);
 arrow(ax,middle+direction*.13,y,direction,0,.27,.19);
 label=notationCours(latexCalcul(gain));
-text(ax,middle,y+.19,['$' label '$'],'HorizontalAlignment','center','Interpreter','latex','FontSize',11);
+text(ax,middle,y+.19,['$' label '$'],'HorizontalAlignment','center', ...
+    'VerticalAlignment','bottom','Interpreter','latex','FontSize',11);
 end
 
 function summer(ax,x,y)

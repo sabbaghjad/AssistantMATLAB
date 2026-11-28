@@ -1,19 +1,22 @@
 function S=transformeeZ(input,operation,interpretation)
 if nargin<3, interpretation='impulsion'; end
 assert(ismember(interpretation,{'impulsion','echelon','suite'}),'Type de suite Z inconnu.');
+stepResponse=strcmp(interpretation,'echelon');
 [entered,info]=optionsEnonce(input);
 raw=regexprep(entered,'\s+','');
 assert(ismember(operation,{'Directe','Inverse'}),'Cette opération ne relève pas du calcul des transformées directe et inverse.');
 explicitH=~isempty(regexp(raw,'^H\(z\)=|^h\[n\]=','once'));
+stepFromTransfer=stepResponse && strcmp(operation,'Inverse') && ...
+    (explicitH || ~contains(raw,'='));
 name='X'; seq='x';
-if strcmp(interpretation,'echelon')
+if stepResponse
     name='S'; seq='s';
 elseif strcmp(interpretation,'impulsion') && explicitH
     name='H'; seq='h';
 elseif strcmp(interpretation,'suite') && ~isempty(regexp(raw,'^Y\(z\)=|^y\[n\]=','once'))
     name='Y'; seq='y';
 end
-if ~strcmp(interpretation,'impulsion') && strcmp(operation,'Inverse')
+if ~strcmp(interpretation,'impulsion') && strcmp(operation,'Inverse') && ~stepFromTransfer
     entered=[name '(z)=' regexprep(entered,'^\s*[XHYS]\(z\)\s*=\s*','')];
 end
 raw=regexprep(raw,'^(?:[XHYS]\(z\)|[xhys]\[n\])=','');
@@ -63,9 +66,12 @@ if strcmp(operation,'Directe')
         [S.X,S.rows,B]=directeZ(raw,info);
     end
     S.branches=B;
+elseif stepFromTransfer
+    S.H=simplifyFraction(expressionRationnelleZ(raw));
+    [S.X,S.branches,S.rows]=echelonDepuisTransfert(S.H,info,z);
 else
     S.X=simplifyFraction(expressionRationnelleZ(raw));
-    [inverseRows,S.branches,openingCount]=inverseZ(S.X,info,false,entered);
+    [inverseRows,S.branches,openingCount]=inverseZ(S.X,info,false,entered,stepResponse);
 end
 S.X=simplifyFraction(S.X);
 if ~isempty(conditions)
@@ -73,8 +79,8 @@ if ~isempty(conditions)
         cellfun(@(c) {'eq',latexCalcul(c)},num2cell(conditions),'UniformOutput',false) S.rows];
 end
 expressionCarte=S.X;
-if strcmp(interpretation,'echelon')
-    S.H=simplifyFraction((1-1/z)*S.X);
+if stepResponse
+    if ~stepFromTransfer, S.H=simplifyFraction((1-1/z)*S.X); end
     expressionCarte=S.H;
 end
 [num,den]=numden(expressionCarte);
@@ -103,6 +109,10 @@ catch
 end
 formula=[name '(z)=' latexCalcul(S.X)];
 rootsInfo={['\mathrm{P\hat{o}les}\quad ' poleLabel],['\mathrm{Z\acute{e}ros}\quad ' zeroLabel]};
+if stepResponse
+    rootsInfo={['\mathrm{P\hat{o}les\ de}\ H(z)\quad ' poleLabel], ...
+        ['\mathrm{Z\acute{e}ros\ de}\ H(z)\quad ' zeroLabel]};
+end
 if strcmp(operation,'Directe')
     S.answers=[{formula} S.branches.alternatives];
     S.copies={[name '(z)=' char(S.X)]};
@@ -117,12 +127,11 @@ switch interpretation
     case 'impulsion'
         S.answers=[S.answers {'\mathrm{Analyse\ LTI}\quad X(z)=H(z)'}];
     case 'echelon'
-        S.answers=[S.answers {'\mathrm{Analyse\ LTI}\quad H(z)=(1-z^{-1})S(z)', ...
-            ['H(z)=' latexCalcul(S.H)]}];
+        S.answers{end+1}='\mathrm{Analyse\ LTI}\quad S(z)=H(z)U(z)';
         S.rocCarte=cell(1,numel(S.branches));
 end
 S.answers=[S.answers rootsInfo];
-if strcmp(operation,'Inverse')
+if strcmp(operation,'Inverse') && ~stepFromTransfer
     [initial,displayName]=latexSaisieZ(entered,name);
     S.rows{end+1}={'eq',[displayName '=' initial]};
     if ~isempty(info.parameters)
@@ -131,38 +140,50 @@ if strcmp(operation,'Inverse')
 else
     displayName=[name '(z)'];
 end
-if strcmp(interpretation,'echelon')
-    S.rows{end+1}={'text','La réponse à l’échelon est celle du système au repos initial soumis à u[n].'};
-    S.rows{end+1}={'eq','h[n]=s[n]-s[n-1]\quad\Longleftrightarrow\quad H(z)=(1-z^{-1})S(z)'};
-    displayName='H(z)';
+if stepResponse && ~stepFromTransfer
+    S.rows=[{{'text','La saisie représente la sortie à l’échelon du système au repos initial.'}} S.rows];
+    if strcmp(operation,'Inverse')
+        S.rows=[S.rows {{'title','Puissances positives de z'}, ...
+            {'eq',['S(z)=' fractionZParPuissances(S.X,z,false)]}, ...
+            {'title','Fractions partielles'}} inverseRows(openingCount:end)];
+    end
 end
-shownNum=latexCalcul(num); shownDen=latexCalcul(den);
-if startsWith(shownDen,'-')
-    shownNum=latexCalcul(-num); shownDen=latexCalcul(-den);
-end
-S.rows{end+1}={'eq',[displayName '=\frac{' shownNum '}{' shownDen '}']};
-if isequal(num,sym(0))
-    S.rows{end+1}={'eq','N(z)\equiv 0'};
+if stepResponse
+    if isscalar(S.branches)
+        S.rows=S.rows(~cellfun(@(row) isequal(row,{'eq',S.branches.displayLabel}),S.rows));
+    end
+    S.rows=[S.rows cellfun(@(eq) {'eq',eq},rootsInfo,'UniformOutput',false)];
 else
-    S.rows{end+1}={'eq',['N(z)=' shownNum '=0']};
+    shownNum=latexCalcul(num); shownDen=latexCalcul(den);
+    if startsWith(shownDen,'-')
+        shownNum=latexCalcul(-num); shownDen=latexCalcul(-den);
+    end
+    S.rows{end+1}={'eq',[displayName '=\frac{' shownNum '}{' shownDen '}']};
+    if isequal(num,sym(0))
+        S.rows{end+1}={'eq','N(z)\equiv 0'};
+    else
+        S.rows{end+1}={'eq',['N(z)=' shownNum '=0']};
+    end
+    S.rows{end+1}={'eq',rootsInfo{2}};
+    S.rows{end+1}={'eq',['D(z)=' shownDen '=0']};
+    S.rows{end+1}={'eq',rootsInfo{1}};
 end
-S.rows{end+1}={'eq',rootsInfo{2}};
-S.rows{end+1}={'eq',['D(z)=' shownDen '=0']};
-S.rows{end+1}={'eq',rootsInfo{1}};
-if strcmp(operation,'Inverse')
+if strcmp(operation,'Inverse') && ~stepResponse
     % La saisie et les paramètres sont déjà affichés avec les pôles et les zéros.
     S.rows=[S.rows inverseRows(1) inverseRows(openingCount:end)];
 end
+systemType='';
 if S.system && ~has(simplifyFraction(z*diff(den,z)/den),z)
-    S.answers{end+1}='\mathrm{FIR}';
+    systemType='\mathrm{FIR}';
     S.rows{end+1}={'text','FIR. Le dénominateur réduit est un monôme. Les seuls pôles éventuels sont à l’origine, et la réponse impulsionnelle a une durée finie.'};
 elseif S.system && any(isAlways(poles~=0,'Unknown','false'))
-    S.answers{end+1}='\mathrm{IIR}';
+    systemType='\mathrm{IIR}';
     S.rows{end+1}={'text','IIR. La fonction réduite possède au moins un pôle non nul, ce qui donne une réponse impulsionnelle de durée infinie.'};
 elseif S.system
-    S.answers{end+1}='\mathrm{FIR/IIR\ selon\ les\ param\grave{e}tres}';
+    systemType='\mathrm{FIR/IIR\ selon\ les\ param\grave{e}tres}';
     S.rows{end+1}={'text','Le type dépend des paramètres. Après simplification, un pôle non nul donne IIR. Sinon, la réponse est FIR.'};
 end
+if ~isempty(systemType), S.answers{end+1}=systemType; end
 if numel(S.branches)>1
     S.rows{end+1}={'text','Les données admettent plusieurs suites. Chaque réponse ci-dessous est conditionnelle à la RdC indiquée.'};
 end
@@ -170,34 +191,44 @@ for k=1:numel(S.branches)
     b=S.branches(k);
     if strcmp(operation,'Inverse')
         result=[seq '[n]=' b.formula];
-        S.rows{end+1}={'eq',result};
+        if ~stepResponse || ~any(cellfun(@(row)isequal(row,{'eq',result}),S.rows))
+            S.rows{end+1}={'eq',result};
+        end
         if k>1, S.answers{end+1}=result; end
         S.copies{end+1}=[seq '[n]=' b.copy];
     else
         S.rows{end+1}={'eq',formula};
     end
     rd=['\mathrm{RdC}\quad ' b.displayLabel];
-    if strcmp(interpretation,'echelon')
+    if stepResponse
         rd=['\mathrm{RdC\ de}\ S(z)\quad ' b.displayLabel];
     end
     S.answers{end+1}=rd;
     S.rows{end+1}={'eq',rd};
     if ~S.system, continue; end
-    if strcmp(interpretation,'echelon')
+    if stepResponse
+        stepRegion=b;
         [b,note]=rocReponseEchelon(b,S.H,poles,polesKnown,z);
-        S.rocCarte{k}=b;
         if isempty(b)
             S.answers{end+1}='\mathrm{RdC\ de}\ H(z)\ \mathrm{ind\acute{e}termin\acute{e}e}';
             S.rows{end+1}={'text',note};
             continue
         end
+        S.rocCarte{k}=b;
         rd=['\mathrm{RdC\ de}\ H(z)\quad ' b.displayLabel];
-        S.answers{end+1}=rd;
-        S.rows{end+1}={'eq',rd};
+        if strcmp(b.label,stepRegion.label)
+            rd=['\mathrm{RdC\ de}\ S(z)\ \mathrm{et}\ H(z)\quad ' b.displayLabel];
+            S.answers{end}=rd;
+            S.rows{end}={'eq',rd};
+        else
+            S.answers{end+1}=rd;
+            S.rows{end+1}={'eq',rd};
+        end
     end
     lo=b.limits(1); hi=b.limits(2);
     if b.includesInfinity
         causal='\mathrm{Causal}\quad h[n]=0\ \mathrm{pour}\ n<0\quad(\infty\in\mathrm{RdC})';
+        if stepResponse, causal='\mathrm{Causal}\quad \infty\in\mathrm{RdC\ de}\ H(z)'; end
         test='\max_k|p_k|<1';
     else
         causal='\mathrm{Non\ causal\ (anticausal)}\quad \infty\notin\mathrm{RdC}';
@@ -224,14 +255,103 @@ for k=1:numel(S.branches)
         justification=['\mathrm{Stable\ si}\ ' test '\quad\mathrm{et\ instable\ sinon}'];
     end
     lines={causal,verdict};
-    S.answers=[S.answers lines];
-    details=[lines {justification}];
-    if ~strcmp(poleLabel,'\varnothing')
-        details{end+1}=['|z|=1\ \mathrm{inclus\ dans\ la\ RdC}\quad\Longleftrightarrow\quad ' test];
+    if stepResponse
+        if ~strcmp(b.label,stepRegion.label) && ~strcmp(verdict,'\mathrm{Stabilit\acute{e}\ ind\acute{e}termin\acute{e}e}')
+            justification=[justification '\ \mathrm{de}\ H(z)'];
+        end
+        lines={causal,[verdict '\quad(' justification ')']};
+        details=lines;
+    else
+        details=[lines {justification}];
     end
+    S.answers=[S.answers lines];
     S.rows=[S.rows cellfun(@(x) {'eq',x},details,'UniformOutput',false)];
 end
 S.copy=S.copies{1};
+end
+
+function [X,branches,rows]=echelonDepuisTransfert(H,info,z)
+[~,sourceBranches]=inverseZ(H,info);
+U=1/(1-1/z);
+X=simplifyFraction(H*U);
+q=sym('q');
+Hneg=fractionZParPuissances(subs(H,z,1/q),q,true);
+Sneg=fractionZParPuissances(subs(X,z,1/q),q,true);
+rows={{'title','Échelon'}, {'eq','u[n]\longleftrightarrow U(z)=\frac{1}{1-z^{-1}},\quad |z|>1'}, ...
+    {'title','Réponse à une entrée'}, ...
+    {'eq',['S(z)=H(z)U(z)=\left(' Hneg '\right)\cdot\left(\frac{1}{1-z^{-1}}\right)']}, ...
+    {'eq',['S(z)=' Sneg]}, ...
+    {'title','Puissances positives de z'}, ...
+    {'eq',['S(z)=' fractionZParPuissances(X,z,false)]}};
+[~,den]=numden(X);
+radii=unique(abs(polynomialZeros(den,z)));
+radii=radii(~isAlways(radii==0,'Unknown','false'));
+stepInfo=info;
+stepInfo.support='';
+branches=[];
+for source=sourceBranches
+    common=[max(source.limits(1),sym(1)),source.limits(2)];
+    if isAlways(common(1)>=common(2),'Unknown','false'), continue; end
+    assert(isAlways(common(1)<common(2),'Unknown','false'), ...
+        'Préciser les conditions nécessaires pour déterminer la RdC commune de H(z) et de l’échelon.');
+    bounds=etendreRdCConvolution(common,radii,[sym(0) sym(inf)]);
+    stepInfo.low=char(bounds(1)); stepInfo.high=char(bounds(2));
+    [steps,branch,openingCount]=inverseZ(X,stepInfo,false,['S(z)=' char(X)],true);
+    if isempty(branches), rows=[rows {{'title','Fractions partielles'}} steps(openingCount)]; end
+    rows=[rows steps(openingCount+1:end)];
+    branches=[branches branch];
+end
+assert(~isempty(branches),'La RdC de H(z) et celle de l’échelon n’ont aucune intersection.');
+end
+
+function formula=fractionZParPuissances(X,variable,negativePowers)
+[num,den]=numden(simplifyFraction(X));
+numerator=coeffs(num,variable,'All');
+denominator=coeffs(den,variable,'All');
+if negativePowers
+    numerator=fliplr(numerator);
+    denominator=fliplr(denominator);
+end
+scale=denominator(1);
+if isAlways(scale~=0,'Unknown','false')
+    numerator=numerator/scale;
+    denominator=denominator/scale;
+end
+top=polynomeZ(numerator,negativePowers);
+bottom=polynomeZ(denominator,negativePowers);
+formula=['\frac{' top '}{' bottom '}'];
+if strcmp(bottom,'1'), formula=top; end
+end
+
+function formula=polynomeZ(values,negativePowers)
+formula='';
+for k=1:numel(values)
+    value=values(k);
+    if isAlways(value==0,'Unknown','false'), continue; end
+    sign='+';
+    if isAlways(imag(value)==0 & real(value)<0,'Unknown','false')
+        value=-value;
+        sign='-';
+    end
+    if isempty(formula) && strcmp(sign,'+'), sign=''; end
+    power=numel(values)-k;
+    if negativePowers, power=1-k; end
+    factor=latexCalcul(value);
+    if isempty(symvar(value)) && isAlways(imag(value)==0,'Unknown','false') && isfinite(double(value))
+        decimal=regexprep(sprintf('%.4f',double(value)),'\.?0+$','');
+        if isAlways(str2sym(decimal)==value,'Unknown','false')
+            factor=strrep(decimal,'.','{,}');
+        end
+    end
+    if ~isempty(regexp(factor,'[+-]','once')), factor=['\left(' factor '\right)']; end
+    if power~=0
+        if isequal(value,sym(1)), factor=''; end
+        if power==1, factor=[factor 'z'];
+        else, factor=[factor sprintf('z^{%d}',power)]; end
+    end
+    formula=[formula sign factor];
+end
+if isempty(formula), formula='0'; end
 end
 
 function [X,rows,B]=convolutionZ(raw,info,z,name)

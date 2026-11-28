@@ -56,6 +56,8 @@ Les spectres symboliques donnent un croquis.
 
 Pour une convolution, sépare les suites par `@` avant le point-virgule. Ex. `delta[n-2]@(0.5^n*u[n])`.
 
+En Z directe, l’application traite la suite saisie comme une réponse impulsionnelle pour le diagnostic du système.
+
 | Après le point-virgule | Rôle |
 | --- | --- |
 | `support=causal` ou `support=n>=0` | Indique un support à partir de n = 0. |
@@ -64,6 +66,8 @@ Pour une convolution, sépare les suites par `@` avant le point-virgule. Ex. `de
 | `intervalle=-5,12` | Bornes du tracé en indices n. |
 
 ## Z → Inverse
+
+Avec **Réponse à l’échelon**, saisis `H(z)=…` ou la fraction seule. Si tu as déjà calculé la transformée de la réponse à l’échelon, indique `S(z)=…`.
 
 | Après le point-virgule | Rôle |
 | --- | --- |

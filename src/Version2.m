@@ -50,7 +50,8 @@ function figureUI = Version2
     interpretationLabel=uilabel(interpretationGrid,'Text','Type de suite','FontWeight','bold');
     interpretationBox=uidropdown(interpretationGrid,'Tag','zInterpretation', ...
         'Items',{'Réponse impulsionnelle','Réponse à l’échelon','Suite quelconque'}, ...
-        'ItemsData',{'impulsion','echelon','suite'},'Value','impulsion');
+        'ItemsData',{'impulsion','echelon','suite'},'Value','impulsion', ...
+        'ValueChangedFcn',@updateStepHint);
     uilabel(left,'Text','Équation du problème','FontWeight','bold');
     equationBox = uieditfield(left,'text','Tag','equationSignal');
     lastDrawn='';
@@ -168,7 +169,7 @@ function figureUI = Version2
             rocAx=[];
         end
         filterTask=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Réalisation de filtre');
-        zTransform=strcmp(modeBox.Value,'Z') && ismember(operationBox.Value,{'Directe','Inverse'});
+        zTransform=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Inverse');
         energyTask=strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Énergie');
         interpretationGrid.Visible=zTransform || energyTask;
         left.RowHeight{5}=0;
@@ -265,11 +266,22 @@ function figureUI = Version2
             foot.Text='Ex. ; T=11; nb=3; n=-1,0,1';
         elseif strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Échantillonnage')
             foot.Text='Ex. ; omegae=4';
+        elseif zTransform
+            updateStepHint([],[]);
         else
             foot.Text='';
         end
         syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value);
         lastDrawn='';
+    end
+
+    function updateStepHint(~,~)
+        if ~strcmp(modeBox.Value,'Z'), return; end
+        foot.Text='';
+        if ~strcmp(interpretationBox.Value,'echelon'), return; end
+        if strcmp(operationBox.Value,'Inverse')
+            foot.Text='Donne H(z) ou une fraction seule. Si tu as déjà S(z), écris S(z)=…';
+        end
     end
 
     function toggleInput(~,~)
@@ -397,13 +409,15 @@ function figureUI = Version2
                     solveTransferZ(equationBox.Value);
                     return
                 end
-                S=transformeeZ(equationBox.Value,operationBox.Value,interpretationBox.Value);
+                suiteType='impulsion';
+                if strcmp(operationBox.Value,'Inverse'), suiteType=interpretationBox.Value; end
+                S=transformeeZ(equationBox.Value,operationBox.Value,suiteType);
                 if drawBox.Value
                     zPlot=S;
                     if ~isempty(info.plotValues)
                         plotInput=strjoin([{equationBox.Value} strcat('param=',info.plotValues)],';');
                         try
-                            zPlot=transformeeZ(plotInput,operationBox.Value,interpretationBox.Value);
+                            zPlot=transformeeZ(plotInput,operationBox.Value,suiteType);
                         catch err
                             S.rows{end+1}={'text',['Paramètres de tracé : ' err.message]};
                         end

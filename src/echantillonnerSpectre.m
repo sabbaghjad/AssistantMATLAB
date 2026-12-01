@@ -15,9 +15,6 @@ if has(spacing,w) || isAlways(imag(spacing)~=0,'Unknown','false') || ...
         isAlways(spacing<=0,'Unknown','false')
     error('omegae doit être une pulsation réelle strictement positive, indépendante de omega.');
 end
-if ~isempty(findSymType(X,'dirac'))
-    error('Ce parcours accepte les spectres ordinaires. Les spectres à raies nécessitent un calcul distinct.');
-end
 numericRate=isempty(symvar(spacing));
 if numericRate && ~(isreal(double(spacing)) && isfinite(double(spacing)) && double(spacing)>0)
     error('omegae doit être une pulsation réelle strictement positive et finie.');
@@ -43,10 +40,23 @@ rows=[rows etapeCalcul('Multiplication',{paireFourier('Multiplication')},{}, ...
 answers={formula};
 if ~isempty(known), source=char(X); end
 copyText=['repliquesSpectre(' source ',' char(spacing) ')'];
-curves=struct('w',{},'y',{},'title',{},'xLabel',{},'yLabel',{});
+curves=struct('w',{},'y',{},'title',{},'xLabel',{},'yLabel',{},'discrete',{});
 if ~draw, return; end
 free=setdiff(symvar([X spacing]),w);
 illustrative=~isempty(free);
+nodes=findSymType(X,'dirac');
+if ~isempty(nodes)
+    if illustrative
+        rows{end+1}={'text','Pour tracer les raies, donne des valeurs numériques aux paramètres et à omegae.'};
+    else
+        try
+            curves=tracerRaies(X,w,nodes,spacing);
+        catch err
+            rows{end+1}={'text',['Graphique : ' err.message]};
+        end
+    end
+    return
+end
 plotX=X;
 plotSpacing=spacing;
 if illustrative
@@ -98,7 +108,7 @@ if illustrative
         sketch=struct('ticks',tickValues,'labels',{tickLabels},'height',height,'centers',centers);
         label='Répliques de X_e(ω) · schéma';
         if complexProfile, label='Module des répliques · schéma'; end
-        curves=struct('w',grid,'y',values,'title',label,'xLabel',sketch,'yLabel','');
+        curves=struct('w',grid,'y',values,'title',label,'xLabel',sketch,'yLabel','','discrete',false);
         rows{end+1}={'text','Le croquis montre trois répliques séparées. Lorsque l’espacement ou les paramètres restent libres, leur géométrie est indicative.'};
     catch err
         rows{end+1}={'text',['Graphique : ' err.message]};
@@ -125,6 +135,58 @@ values=step/(2*pi)*values;
 label='Spectre échantillonné';
 if ~isreal(values), values=abs(values); label=['Module du ' lower(label)]; end
 xLabel='ω (rad/s)'; yLabel='Amplitude';
-curves=struct('w',grid,'y',values,'title',label,'xLabel',xLabel,'yLabel',yLabel);
+curves=struct('w',grid,'y',values,'title',label,'xLabel',xLabel,'yLabel',yLabel,'discrete',false);
 rows{end+1}={'text','Le tracé approxime la somme avec les copies k = −128 à 128. La formule donne la somme complète lorsqu’elle converge.'};
+end
+
+function curve=tracerRaies(X,w,nodes,spacing)
+% Replier dans une période, additionner les poids complexes, puis répéter.
+positions=sym([]);
+weights=sym([]);
+residual=expand(X);
+lineWeight=sym('poidsRaie');
+for node=reshape(nodes,1,[])
+    args=children(node);
+    argument=args{end};
+    slope=diff(argument,w);
+    if numel(args)~=1 || has(slope,w) || isAlways(slope==0) || ~isreal(double(slope))
+        error('Le tracé des raies exige des Dirac avec un argument affine réel.');
+    end
+    coefficient=diff(subs(residual,node,lineWeight),lineWeight);
+    if has(coefficient,lineWeight) || ~isempty(findSymType(coefficient,'dirac'))
+        error('Le tracé attend une somme de Dirac pondérés.');
+    end
+    residual=subs(residual,node,0);
+    center=simplify(-subs(argument,w,0)/slope);
+    folded=simplify(center-spacing*floor(center/spacing+sym(1)/2));
+    weight=simplify(subs(coefficient,w,center)/abs(slope)*spacing/(2*sym(pi)));
+    index=[];
+    if ~isempty(positions), index=find(isAlways(positions==folded,'Unknown','false'),1); end
+    if isempty(index)
+        positions(end+1)=folded; %#ok<AGROW>
+        weights(end+1)=weight; %#ok<AGROW>
+    else
+        weights(index)=simplify(weights(index)+weight);
+    end
+end
+if ~isAlways(simplify(residual)==0,'Unknown','false')
+    error('Le tracé des spectres combinant des raies et une partie continue est indisponible.');
+end
+keep=~isAlways(weights==0,'Unknown','false');
+grid=reshape(double(positions(keep)),1,[])+(-2:2)'*double(spacing);
+values=repmat(reshape(double(weights(keep)),1,[]),5,1);
+if any(~isfinite(grid),'all') || any(~isfinite(values),'all')
+    error('Les positions et les poids des raies doivent être finis.');
+end
+inside=abs(grid)<=2*double(spacing);
+[grid,order]=sort(grid(inside));
+values=values(inside);
+values=values(order);
+label='Poids des raies';
+if ~isreal(values)
+    label='Module des poids des raies';
+    values=abs(values);
+end
+curve=struct('w',grid,'y',values,'title','Spectre échantillonné à raies', ...
+    'xLabel','ω (rad/s)','yLabel',label,'discrete',true);
 end

@@ -15,6 +15,8 @@ for parameter=info.parameters
 end
 sides=strsplit(parts{1},'=');
 q=sym('q'); z=sym('z'); n=sym('n');
+afficher=@(expr) fractionZParPuissances(expr,q,true);
+afficherZ=@(expr) afficher(subs(expr,z,1/q));
 [coefficients,order]=lireRecurrence(sides{1},[n z q]);
 initial=lireConditions(parts(2:end),order,[n z q]);
 powers=q.^(0:order);
@@ -24,23 +26,25 @@ assert(isempty(regexp(rhs,'\<y\[','once')), ...
     'Isoler les termes en y[n−k] à gauche et donner l’excitation à droite.');
 excitationInfo=info;
 excitationInfo.support='causal';
-[U,excitationRows,branch]=directeZ(rhs,excitationInfo);
+[U,excitationRows,branch]=directeZ(rhs,excitationInfo,afficherZ);
 assert(branch.includesInfinity, ...
     'Saisir une excitation définie pour n ≥ 0, avec des impulsions ou des échelons sans avance.');
 U=subs(U,z,1/q);
 
 rows={{'title','Transformée en Z unilatérale'}, ...
-    {'eq','Y(z)=\sum_{n=0}^{\infty}y[n]z^{-n},\quad q=z^{-1}'}, ...
-    {'eq','y[n-k]\longmapsto q^kY(z)+\sum_{j=1}^{k}q^{k-j}y[-j]'}};
+    {'eq','Y(z)=\sum_{n=0}^{\infty}y[n]z^{-n}'}, ...
+    {'eq','y[n-k]\longmapsto z^{-k}Y(z)+\sum_{j=1}^{k}z^{-(k-j)}y[-j]'}};
 history=sym(0);
 for k=1:order
     if isequal(coefficients(k+1),sym(0)), continue; end
     shift=['y[n-' num2str(k) ']'];
-    symbols=arrayfun(@(j)['q^{' num2str(k-j) '}y[-' num2str(j) ']'],1:k,'UniformOutput',false);
+    symbols=arrayfun(@(j) sprintf('z^{%d}y[-%d]',j-k,j),1:k-1,'UniformOutput',false);
+    symbols{end+1}=sprintf('y[-%d]',k);
     correction=sum(initial(1:k).*q.^(k-(1:k)));
     history=history+coefficients(k+1)*correction;
-    rows{end+1}={'eq',[shift '\longmapsto q^{' num2str(k) '}Y(z)+' strjoin(symbols,'+') ...
-        '=q^{' num2str(k) '}Y(z)+\left(' latexCalcul(expand(correction)) '\right)']};
+    shiftedY=sprintf('z^{-%d}Y(z)',k);
+    rows{end+1}={'eq',[shift '\longmapsto ' shiftedY '+' strjoin(symbols,'+') ...
+        '=' shiftedY '+\left(' afficher(correction) '\right)']};
 end
 if order>0
     conditions=arrayfun(@(j)['y[-' num2str(j) ']=' latexCalcul(initial(j))],1:order,'UniformOutput',false);
@@ -48,15 +52,15 @@ if order>0
 end
 Yq=simplifyFraction((U-history)/A);
 Y=subs(Yq,q,1/z);
+formula=['Y(z)=' afficher(Yq)];
 rows=[rows {{'title','Transformée de l’excitation'}} excitationRows ...
-    {{'eq',['U(z)=' latexCalcul(U)]}, {'title','Isolement de Y(z)'}, ...
-    {'eq',['\left(' latexCalcul(A) '\right)Y(z)+\left(' latexCalcul(expand(history)) '\right)=' latexCalcul(U)]}, ...
-    {'eq',['Y(z)=\frac{' latexCalcul(expand(U-history)) '}{' latexCalcul(A) '}=' latexCalcul(Yq)]}}];
+    {{'eq',['U(z)=' afficher(U)]}, {'title','Isolement de Y(z)'}, ...
+    {'eq',['\left(' afficher(A) '\right)Y(z)+\left(' afficher(history) '\right)=' afficher(U)]}, ...
+    {'eq',formula}}];
 [invRows,solution]=inverseZ(Y,excitationInfo,true);
 answer=['y[n]=' solution.formula ',\quad n\ge 0'];
 rows=[rows invRows {{'title','Solution pour n ≥ 0'}, {'eq',answer}}];
-answers={answer};
-answers{end+1}=['Y(z)=' latexCalcul(Yq) ',\quad q=z^{-1}'];
+answers={answer,formula};
 S=struct('Y',Y,'rows',{rows},'answers',{answers}, ...
     'copy',['y[n]=' solution.copy],'branches',solution,'n',0:12, ...
     'sequenceName','y[n]');

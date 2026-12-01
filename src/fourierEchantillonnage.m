@@ -3,6 +3,7 @@ function [rows,curves,answers,copyText]=fourierEchantillonnage(raw,operation,kno
 if nargin<3, known={}; end
 if nargin<4, draw=true; end
 source=regexprep(char(raw),'\s+','');
+temporalAssignment=startsWith(source,'x(t)=');
 source=regexprep(source,'^x\(t\)=','');
 parts=split(string(source),';');
 rate='';
@@ -15,23 +16,44 @@ if strcmp(operation,'Échantillonnage')
     if contains(expression,'=')
         error('Vérifie le signe égal dans le signal. Exemple : omega0*sinc(omega0*t)^2.');
     end
-    temporal=~isempty(regexp(expression,'\<t\>','once'));
+    % Accepter les produits implicites des expressions manuscrites, ex. 4cos(20t).
+    expression=regexprep(expression,'(\d)((?:cos|sin|exp|sinc)\()','$1*$2');
+    expression=regexprep(expression,'(?<![\w.])((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)t\>','$1*t');
+    temporal=temporalAssignment || ~isempty(regexp(expression,'\<t\>','once'));
     spectral=~isempty(regexp(signal,'\<(w|omega)\>','once'));
     if temporal && spectral
         error('Utilise t pour le temps et omega0 pour la pulsation du signal. Exemple : omega0*sinc(omega0*t)^2.');
     end
-    if numel(parts)>1 && startsWith(parts(2),'omegae=')
-        if numel(parts)~=2 || strlength(parts(2))<=7
+    if numel(parts)>1
+        if numel(parts)~=2 || ~startsWith(parts(2),'omegae=') || strlength(parts(2))<=7
             error('L’option facultative s’écrit ; omegae=8 ou ; omegae=4*omega0.');
         end
         rate=extractAfter(parts(2),'omegae=');
         parts=parts(1);
-    elseif spectral && numel(parts)>1
-        error('L’option facultative s’écrit ; omegae=8 ou ; omegae=4*omega0.');
     end
     if spectral || (~temporal && ~isempty(rate))
         [rows,curves,answers,copyText]=echantillonnerSpectre(expression,rate,known,draw);
         return
+    end
+    if temporal && ~startsWith(expression,'repliques(')
+        parts(1)=string(expression);
+        cardinal=paireCardinale(expression,known);
+        if isempty(cardinal)
+            t=sym('t','real'); w=sym('omega','real');
+            x=expressionSpectrale(expression,t,known,'t');
+            X=fourier(x,t,w);
+            if ~isempty(regexpi(char(X),'\<fourier\s*\(','once'))
+                error('Transformée directe indisponible pour ce signal. Saisir son spectre sous la forme X(omega)=... .');
+            end
+            [sampleRows,curves,answers,copyText]=echantillonnerSpectre(char(X),rate,known,draw);
+            rows=[etapeCalcul('Transformée de Fourier',{},{['x(t)=' latexCalcul(x)]}, ...
+                {['X(\omega)=' latexCalcul(X)]}) sampleRows];
+            return
+        elseif ~isempty(rate) || ~cardinal.squared
+            [sampleRows,curves,answers,copyText]=echantillonnerSpectre(cardinal.spectrum,rate,known,draw);
+            rows=[cardinal.rows sampleRows];
+            return
+        end
     end
 end
 
@@ -39,8 +61,8 @@ replica=regexp(char(parts(1)),'^repliques\((.*),([^,]+)\)$','tokens','once');
 if ~isempty(replica), parts(1)=string(replica{1}); end
 triangle=regexp(char(parts(1)),'^(?:X\(w\)=)?(.+)\*trian\(w,([^,]+)\)$','tokens','once');
 cardinal=paireCardinale(parts(1),known);
-if (isempty(cardinal) && isempty(triangle)) || numel(parts)>2
-    error('Saisir sinc(t) ou omega0*sinc(omega0*t)^2. Pour comparer, ajouter ; r=4,1,2.');
+if (isempty(cardinal) && isempty(triangle)) || numel(parts)>1
+    error('Saisir sinc(t) ou omega0*sinc(omega0*t)^2. Pour l’échantillonnage, on peut aussi saisir un signal x(t) ou un spectre X(omega).');
 end
 if isempty(triangle)
     A=cardinal.A;
@@ -88,12 +110,6 @@ if strcmp(operation,'Énergie par Parseval')
     if squared, copyText=['X(w)=' char(simplify(A*sym(pi)/B)) '*trian(w,' char(4*B) ')']; end
     return
 end
-if ~isempty(rate)
-    spectrum=[char(simplify(A*sym(pi)/B)) '*trian(w,' char(4*B) ')'];
-    [sampleRows,curves,answers,copyText]=echantillonnerSpectre(spectrum,rate,known,draw);
-    rows=[rows sampleRows];
-    return
-end
 rows(end+1:end+8)={{'title','Train d’impulsion'},{'eq',paireFourier('Train d’impulsion')}, ...
     {'eq','x_e(t)=x(t)\sum_k\delta(t-kT_e)'}, ...
     {'eq','T_e=\frac{1}{F_e},\quad\omega_e=\frac{2\pi}{T_e}'}, ...
@@ -122,10 +138,6 @@ if ~isempty(replica)
         error('Remplacer we par une valeur comme 4*wo ou 4wo dans le spectre copié.');
     end
     ratios=double(relative);
-elseif numel(parts)==2
-    match=regexp(char(parts(2)),'^r=([0-9.,]+)$','tokens','once');
-    if isempty(match), error('Ajouter les rapports sous la forme ; r=4,1,2.'); end
-    ratios=str2double(split(string(match{1}),','))';
 end
 if any(~isfinite(ratios) | ratios<=0) || ~isreal(ratios) || numel(ratios)>4
     error('Saisir de un à quatre rapports positifs et finis.');

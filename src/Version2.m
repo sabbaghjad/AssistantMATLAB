@@ -257,7 +257,7 @@ function figureUI = Version2
         newTask=ismember(operationBox.Value,{'Échantillonnage','Comparer les spectres'});
         if newTask
             switch operationBox.Value
-                case 'Échantillonnage', suggestion='X(omega)=trian(omega,4); omegae=4';
+                case 'Échantillonnage', suggestion='4*cos(20*t)+2*sin(40*t); omegae=100';
                 case 'Comparer les spectres', suggestion='X(w)=sin(w); Y(w)=cos(w); Z(w)=exp(-w^2)';
             end
         end
@@ -614,7 +614,11 @@ function figureUI = Version2
                 tabs.SelectedTab=answerTab;
                 if drawBox.Value
                     for k=1:numel(curves)
-                        traces=plot(axesSpec(k),curves(k).w,curves(k).y,'LineWidth',1.5);
+                        if isfield(curves,'discrete') && curves(k).discrete
+                            traces=stem(axesSpec(k),curves(k).w,curves(k).y,'LineWidth',1.5);
+                        else
+                            traces=plot(axesSpec(k),curves(k).w,curves(k).y,'LineWidth',1.5);
+                        end
                         title(axesSpec(k),curves(k).title,'Interpreter','none');
                         if isfield(curves,'xLabel') && isstruct(curves(k).xLabel)
                             ax=axesSpec(k);

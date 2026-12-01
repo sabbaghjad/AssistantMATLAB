@@ -5,7 +5,7 @@ keep=true(size(parts));
 for idx=2:numel(parts)
     m=regexp(char(parts(idx)),'^(support|rocMin|rocMax|intervalle|trace|param|condition)\s*=\s*(.+)$','tokens','once');
     if isempty(m)
-        if isempty(regexp(char(parts(idx)),'^(?!T=|n=|nb=|r=|we=|omegae\s*=)[A-Za-z]\w*=[^,=]+$','once')), continue; end
+        if isempty(regexp(char(parts(idx)),'^(?!T=|n=|nb=|r\s*=|we=|omegae\s*=)[A-Za-z]\w*=[^,=]+$','once')), continue; end
         m={'param',char(parts(idx))};
     end
     keep(idx)=false;

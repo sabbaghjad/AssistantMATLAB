@@ -1,7 +1,9 @@
 function [rows,curves]=comparerSpectres(raw)
 parts=split(string(raw),';');
-if (numel(parts)==1 && contains(raw,'*t)^2')) || ...
-        (numel(parts)==2 && startsWith(strtrim(parts(2)),'r='))
+if any(~cellfun('isempty',regexp(cellstr(parts(2:end)),'^\s*r\s*=','once')))
+    error('Colle un spectre échantillonné par pulsation à comparer, en les séparant par des points-virgules.');
+end
+if numel(parts)==1 && contains(raw,'*t)^2')
     [rows,curves]=fourierEchantillonnage(raw,'Comparer les spectres');
     return
 end
@@ -14,7 +16,7 @@ if numel(parts)==2
     end
 end
 rows={{'title','Spectres comparés'},{'text','Chaque expression est tracée dans l’ordre de saisie.'}};
-curves=struct('w',{},'y',{},'title',{},'xLabel',{},'yLabel',{});
+curves=struct('w',{},'y',{},'title',{},'xLabel',{},'yLabel',{},'discrete',{});
 w=sym('w','real');
 for k=1:numel(parts)
     term=strtrim(char(parts(k)));
@@ -46,7 +48,7 @@ for k=1:numel(parts)
         [details,curve]=fourierEchantillonnage(term,'Comparer les spectres');
         rows=[rows details]; %#ok<AGROW>
         curves(end+1)=struct('w',curve.w,'y',curve.y,'title',[label ' · ' curve.title], ...
-            'xLabel','ω / ω₀','yLabel','Spectre / hauteur d’une copie'); %#ok<AGROW>
+            'xLabel','ω / ω₀','yLabel','Spectre / hauteur d’une copie','discrete',false); %#ok<AGROW>
         continue
     end
     omega=sym('omega','real');
@@ -78,6 +80,6 @@ for k=1:numel(parts)
         xLabel=struct('ticks',0,'labels',{{'$0$'}},'height','','centers',[],'ordinate',ordinate);
         label=[label ' · schéma'];
     end
-    curves(end+1)=struct('w',extent,'y',values,'title',label,'xLabel',xLabel,'yLabel',ordinate); %#ok<AGROW>
+    curves(end+1)=struct('w',extent,'y',values,'title',label,'xLabel',xLabel,'yLabel',ordinate,'discrete',false); %#ok<AGROW>
 end
 end

@@ -31,6 +31,34 @@ for k=1:size(sampleCases,1)
     verifierReponse(fig,answerTab,sampleCases{k,2},box.Value);
 end
 
+box.Value='4cos(20t)+2sin(40t); omegae=100';
+run.ButtonPushedFcn(run,[]);
+verifierReponse(fig,answerTab,{'X_e(\omega)','\delta'},box.Value);
+raies=findall(fig,'Type','stem');
+central=abs(raies.XData)<50;
+assert(isequal(reshape(raies.XData(central),1,[]),[-40 -20 20 40]));
+assert(max(abs(reshape(raies.YData(central),1,[])-[100 200 200 100]))<1e-10);
+[~,raies,~,sampledLines]=fourierEchantillonnage('4*cos(20*t)+2*sin(40*t); omegae=60','Échantillonnage');
+central=abs(raies.w)<30;
+assert(isequal(reshape(raies.w(central),1,[]),[-20 20]));
+assert(max(abs(raies.y(central)-60*sqrt(5)))<1e-10);
+[~,raies]=fourierEchantillonnage('sin(20*t); omegae=40','Échantillonnage');
+assert(isscalar(raies) && raies.discrete && isempty(raies.w));
+[~,compared]=comparerSpectres([sampledLines '; X(omega)=exp(-omega^2)']);
+assert(isequal([compared.discrete],[true false]));
+for input={'x(t)=exp(-t^2); omegae=8','2*sinc(3*t); omegae=10','2*sinc(3*t)^2; omegae=8'}
+    [~,curve]=fourierEchantillonnage(input{1},'Échantillonnage');
+    assert(isscalar(curve) && ~curve.discrete && all(isfinite(curve.y)),input{1});
+end
+for input={'2*sinc(3*t)^2; r=4,2,1','X(omega)=trian(omega,4); r=4,2,1'}
+    try
+        fourierEchantillonnage(input{1},'Échantillonnage');
+        error('Échec du test : l’ancien réglage a été accepté.');
+    catch err
+        assert(contains(err.message,'omegae=8'),err.message);
+    end
+end
+
 for spacing=[4 2]
     box.Value=sprintf('X(omega)=trian(omega,4); omegae=%g',spacing);
     run.ButtonPushedFcn(run,[]);
@@ -75,7 +103,7 @@ for spacing=[4 2 1]
 end
 
 % Conserver la comparaison numérique des anciens cas de restitution.
-for scenario={'omega0*sinc(omega0*t)^2',[4 2]; '2*sinc(3*t)^2; r=5,1,3',[5 1 3]}.'
+for scenario={'omega0*sinc(omega0*t)^2',[4 2]; 'repliques(2*sinc(3*t)^2,15)',5}.'
     [~,curves]=fourierEchantillonnage(scenario{1},'Restitution');
     ratios=scenario{2};
     assert(numel(curves)==numel(ratios));

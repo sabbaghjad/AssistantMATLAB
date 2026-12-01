@@ -42,7 +42,14 @@ Le premier argument reprend ce qui est entre parenthèses. Le deuxième reprend 
 
 | Avant le point-virgule | Après le point-virgule |
 | --- | --- |
-| Signal `x(t)` dans une forme reconnue ou spectre `X(w)` (ou `X(omega)`). | `omegae=8` ou `omegae=4*omega0` est facultatif pour les deux entrées. Sans option, la réponse garde (T_e) symbolique. Si des valeurs manquent, un croquis affiche les répliques avec des repères symboliques. |
+| Signal `x(t)` que le moteur peut transformer ou spectre `X(w)` (ou `X(omega)`). | `omegae=8` ou `omegae=4*omega0` est facultatif pour les deux entrées. Sans option, la réponse garde `Te` symbolique. Un tracé de raies demande des valeurs numériques. |
+
+- `4*cos(20*t)+2*sin(40*t); omegae=100` affiche quatre raies par période de 100 rad/s.
+- `4*cos(20*t)+2*sin(40*t); omegae=60` superpose des paires de raies dont les poids complexes s’additionnent.
+- `x(t)=exp(-t^2); omegae=8` donne des répliques d’un spectre gaussien.
+- `2*sinc(3*t); omegae=10` donne des répliques rectangulaires.
+- `2*sinc(3*t)^2; omegae=8` donne des répliques triangulaires qui se recouvrent.
+- `X(omega)=trian(omega,4); omegae=2` échantillonne un spectre saisi directement.
 
 ## Fourier → Comparer les spectres
 

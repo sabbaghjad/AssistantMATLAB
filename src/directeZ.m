@@ -1,4 +1,5 @@
-function [X,rows,B]=directeZ(raw,info)
+function [X,rows,B]=directeZ(raw,info,afficherZ)
+if nargin<3, afficherZ=@latexCalcul; end
 n=sym('n'); z=sym('z'); q=1/z;
 raw=regexprep(raw,'(?i)(dirac|delta)\[','delta[');
 raw=regexprep(raw,'(?i)(echelon|u)\[','u[');
@@ -40,7 +41,7 @@ for k=1:numel(terms)
             symbolicDelay=true; excludesZero=excludesZero || id==11; excludesInfinity=excludesInfinity || id==12;
             rows{end+1}={'eq',[latexCalcul(idx) '\in\{1,2,\ldots\}']};
         end
-        rows=[rows etapeZ(id,{['n_0=' latexCalcul(idx) ',\quad A=' latexCalcul(A)]},{[latexCalcul(A) '\delta[' latexCalcul(n-d) ']\longleftrightarrow ' latexCalcul(F)]})]; %#ok<AGROW>
+        rows=[rows etapeZ(id,{['n_0=' latexCalcul(idx) ',\quad A=' latexCalcul(A)]},{[latexCalcul(A) '\delta[' latexCalcul(n-d) ']\longleftrightarrow ' afficherZ(F)]})]; %#ok<AGROW>
         samples{k}=@(v) double(A).*(v==double(d));
     elseif ~isempty(absolute)
         template=expressionRationnelleZ(regexprep(t,'abs\(n\)','radialIndex')); radial=sym('radialIndex');
@@ -68,12 +69,12 @@ for k=1:numel(terms)
             end
             f=1/(1-a*q); g=-1/(1-q/a); F=f+g;
             rows{end+1}={'eq',['(' latexCalcul(a) ')^{|n|}=(' latexCalcul(a) ')^nu[n]+(' latexCalcul(1/a) ')^nu[-n-1]']};
-            rows=[rows etapeZ(15,{['a=' latexCalcul(a)]},{['(' latexCalcul(a) ')^nu[n]\longleftrightarrow ' latexCalcul(f)]}) ...
-                etapeZ(16,{['a=' latexCalcul(1/a)]},{['(' latexCalcul(1/a) ')^nu[-n-1]\longleftrightarrow -(' latexCalcul(-g) ')=' latexCalcul(g)]}) ...
-                etapeZ(1,{'a=b=1'},{[latexCalcul(f) '+' latexCalcul(g) '=' latexCalcul(simplify(F))]})];
+            rows=[rows etapeZ(15,{['a=' latexCalcul(a)]},{['(' latexCalcul(a) ')^nu[n]\longleftrightarrow ' afficherZ(f)]}) ...
+                etapeZ(16,{['a=' latexCalcul(1/a)]},{['(' latexCalcul(1/a) ')^nu[-n-1]\longleftrightarrow -(' afficherZ(-g) ')=' afficherZ(g)]}) ...
+                etapeZ(1,{'a=b=1'},{[afficherZ(f) '+' afficherZ(g) '=' afficherZ(simplify(F))]})];
         end
         if ~isequal(amplitude,sym(1))
-            rows=[rows etapeZ(1,{['a=' latexCalcul(amplitude) ',\quad b=0']},{[latexCalcul(amplitude) '\left(' latexCalcul(F) '\right)=' latexCalcul(amplitude*F)]})];
+            rows=[rows etapeZ(1,{['a=' latexCalcul(amplitude) ',\quad b=0']},{[latexCalcul(amplitude) '\left(' afficherZ(F) '\right)=' afficherZ(amplitude*F)]})];
         end
         F=amplitude*F; samples{k}=@(v) double(amplitude).*double(a).^abs(v);
     else
@@ -98,22 +99,22 @@ for k=1:numel(terms)
         d=-subs(arg,n,0)/direction+double(left);
         if isempty(symvar(d)), assert(isAlways(d==floor(d)),'Décalage entier attendu.'); end
         shifted=simplify(subs(base,n,n+d),'IgnoreAnalyticConstraints',true);
-        [F,r,steps]=baseTransform(shifted,left,n,z);
+        [F,r,steps]=baseTransform(shifted,left,n,z,afficherZ);
         rows=[rows steps];
         if left, hi=r; else, lo=r; end
         if ~isequal(d,sym(0))
-            rows=[rows etapeZ(2,{['n_0=' latexCalcul(d)]},{['z^{-(' latexCalcul(d) ')}\left(' latexCalcul(F) '\right)=' latexCalcul(simplify(z^(-d)*F))]})];
+            rows=[rows etapeZ(2,{['n_0=' latexCalcul(d)]},{['z^{-(' latexCalcul(d) ')}\left(' afficherZ(F) '\right)=' afficherZ(simplify(z^(-d)*F))]})];
             F=z^(-d)*F;
         end
         samples{k}=@(v) evaluate(base,n,v,arg);
     end
-    contributions{k}=latexCalcul(F);
+    contributions{k}=afficherZ(F);
     X=X+F; lows(end+1)=lo; highs(end+1)=hi;
 end
 X=simplifyFraction(X);
 if numel(terms)>1
     rows=[rows etapeZ(1,{['X_k(z)\in\left\{' strjoin(contributions,',') '\right\}']}, ...
-        {[strjoin(contributions,'+') '=' latexCalcul(X)]})];
+        {[strjoin(contributions,'+') '=' afficherZ(X)]})];
 end
 lo=simplify(max(lows)); hi=simplify(min(highs));
 assert(~isAlways(lo>=hi,'Unknown','false'),'Les contributions n’ont aucune RdC commune.');
@@ -157,7 +158,7 @@ y=zeros(size(v));
 for k=1:numel(fs), y=y+fs{k}(v); end
 end
 
-function [F,r,rows]=baseTransform(base,left,n,z)
+function [F,r,rows]=baseTransform(base,left,n,z,afficherZ)
 q=1/z; rows={}; a=sym(1); poly=base;
 if isequal(base,sym(0))
     F=sym(0); r=sym(0); if left, r=sym(inf); end
@@ -192,11 +193,11 @@ if ~isempty(trig)
     pars={['\Omega_0=' latexCalcul(w) ',\quad r=' latexCalcul(a)]};
     damp=2*~isequal(a,sym(1));
     envelope=''; if damp, envelope=['(' latexCalcul(a) ')^n']; end
-    if ~isequal(C,sym(0)), rows=[rows etapeZ(19+damp,pars,{[envelope '\cos((' latexCalcul(w) ')n)u[n]\longleftrightarrow ' latexCalcul(cosine)]})]; end
-    if ~isequal(D,sym(0)), rows=[rows etapeZ(18+damp,pars,{[envelope '\sin((' latexCalcul(w) ')n)u[n]\longleftrightarrow ' latexCalcul(sine)]})]; end
+    if ~isequal(C,sym(0)), rows=[rows etapeZ(19+damp,pars,{[envelope '\cos((' latexCalcul(w) ')n)u[n]\longleftrightarrow ' afficherZ(cosine)]})]; end
+    if ~isequal(D,sym(0)), rows=[rows etapeZ(18+damp,pars,{[envelope '\sin((' latexCalcul(w) ')n)u[n]\longleftrightarrow ' afficherZ(sine)]})]; end
     if ~isequal([C D],sym([1 0])) && ~isequal([C D],sym([0 1]))
         rows=[rows etapeZ(1,{['a=' latexCalcul(C) ',\quad b=' latexCalcul(D)]}, ...
-            {[latexCalcul(C) '\left(' latexCalcul(cosine) '\right)+' latexCalcul(D) '\left(' latexCalcul(sine) '\right)=' latexCalcul(F)]})];
+            {[latexCalcul(C) '\left(' afficherZ(cosine) '\right)+' latexCalcul(D) '\left(' afficherZ(sine) '\right)=' afficherZ(F)]})];
     end
     return
 end
@@ -204,27 +205,27 @@ end
 f=(1-2*left)/(1-a*q); F=sym(0);
 id=15+left; if isequal(a,sym(1)), id=13+left; end
 gate='u[n]'; if left, gate='u[-n-1]'; end
-rows=etapeZ(id,{['a=' latexCalcul(a)]},{['(' latexCalcul(a) ')^n' gate '\longleftrightarrow ' latexCalcul(f)]});
+rows=etapeZ(id,{['a=' latexCalcul(a)]},{['(' latexCalcul(a) ')^n' gate '\longleftrightarrow ' afficherZ(f)]});
 weighted=~left && ~isequal(a,sym(1)) && isequal(expand(poly),n+1);
 if weighted
     F=1/(1-a*q)^2;
-    rows=etapeZ(17,{['a=' latexCalcul(a)]},{['(n+1)(' latexCalcul(a) ')^nu[n]\longleftrightarrow ' latexCalcul(F)]});
+    rows=etapeZ(17,{['a=' latexCalcul(a)]},{['(n+1)(' latexCalcul(a) ')^nu[n]\longleftrightarrow ' afficherZ(F)]});
     return
 end
 images=cell(size(c)); steps=cell(size(c)); derivative={f};
 for j=1:double(polynomialDegree(poly,n))
     term=derivative{end}; next=simplify(-z*diff(term,z));
-    rows=[rows etapeZ(7,{['X(z)=' latexCalcul(term)]},{['-z\frac{d}{dz}\left(' latexCalcul(term) '\right)=' latexCalcul(next)]})];
+    rows=[rows etapeZ(7,{['X(z)=' afficherZ(term)]},{['-z\frac{d}{dz}\left(' afficherZ(term) '\right)=' afficherZ(next)]})];
     derivative{end+1}=next;
 end
 for k=1:numel(c)
     power=double(polynomialDegree(m(k),n)); term=derivative{power+1};
     steps{k}=[latexCalcul(c(k)) '\cdot ' latexCalcul(m(k))];
-    images{k}=[latexCalcul(c(k)) '\left(' latexCalcul(term) '\right)'];
+    images{k}=[latexCalcul(c(k)) '\left(' afficherZ(term) '\right)'];
     F=F+c(k)*term;
 end
 if numel(c)>1 || ~isequal(c,sym(1))
     rows=[rows etapeZ(1,{['x[n]=(' strjoin(steps,'+') ')(' latexCalcul(a) ')^n' gate]}, ...
-        {[strjoin(images,'+') '=' latexCalcul(simplify(F))]})];
+        {[strjoin(images,'+') '=' afficherZ(simplify(F))]})];
 end
 end

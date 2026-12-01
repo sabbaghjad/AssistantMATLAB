@@ -304,56 +304,6 @@ end
 assert(~isempty(branches),'La RdC de H(z) et celle de l’échelon n’ont aucune intersection.');
 end
 
-function formula=fractionZParPuissances(X,variable,negativePowers)
-[num,den]=numden(simplifyFraction(X));
-numerator=coeffs(num,variable,'All');
-denominator=coeffs(den,variable,'All');
-if negativePowers
-    numerator=fliplr(numerator);
-    denominator=fliplr(denominator);
-end
-scale=denominator(1);
-if isAlways(scale~=0,'Unknown','false')
-    numerator=numerator/scale;
-    denominator=denominator/scale;
-end
-top=polynomeZ(numerator,negativePowers);
-bottom=polynomeZ(denominator,negativePowers);
-formula=['\frac{' top '}{' bottom '}'];
-if strcmp(bottom,'1'), formula=top; end
-end
-
-function formula=polynomeZ(values,negativePowers)
-formula='';
-for k=1:numel(values)
-    value=values(k);
-    if isAlways(value==0,'Unknown','false'), continue; end
-    sign='+';
-    if isAlways(imag(value)==0 & real(value)<0,'Unknown','false')
-        value=-value;
-        sign='-';
-    end
-    if isempty(formula) && strcmp(sign,'+'), sign=''; end
-    power=numel(values)-k;
-    if negativePowers, power=1-k; end
-    factor=latexCalcul(value);
-    if isempty(symvar(value)) && isAlways(imag(value)==0,'Unknown','false') && isfinite(double(value))
-        decimal=regexprep(sprintf('%.4f',double(value)),'\.?0+$','');
-        if isAlways(str2sym(decimal)==value,'Unknown','false')
-            factor=strrep(decimal,'.','{,}');
-        end
-    end
-    if ~isempty(regexp(factor,'[+-]','once')), factor=['\left(' factor '\right)']; end
-    if power~=0
-        if isequal(value,sym(1)), factor=''; end
-        if power==1, factor=[factor 'z'];
-        else, factor=[factor sprintf('z^{%d}',power)]; end
-    end
-    formula=[formula sign factor];
-end
-if isempty(formula), formula='0'; end
-end
-
 function [X,rows,B]=convolutionZ(raw,info,z,name)
 operands=operandesConvolution(raw);
 factors=sym(ones(size(operands)));

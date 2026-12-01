@@ -2,13 +2,15 @@ function [rows,branches,openingCount]=inverseZ(X,info,unilaterale,entered,positi
 if nargin<3, unilaterale=false; end
 if nargin<4, entered=''; end
 if nargin<5, positivePowers=false; end
+z=sym('z'); q=sym('q'); n=sym('n');
+afficherZ=@latexCalcul;
 name='X(z)'; sequence='x[n]';
 intro='Inverse bilatérale par fractions partielles. Les pôles de même module partagent la même frontière.';
 if unilaterale
     name='Y(z)'; sequence='y[n]';
     intro='Inverse unilatérale par fractions partielles. La solution est calculée pour n ≥ 0.';
+    afficherZ=@(expr) fractionZParPuissances(subs(expr,z,1/q),q,true);
 end
-z=sym('z'); q=sym('q'); n=sym('n');
 [N,D]=numden(simplifyFraction(subs(X,z,1/q)));
 [K,R]=quorem(N,D,q);
 P=sym([]); A=sym([]); M=[]; delays=[]; weights=sym([]);
@@ -43,7 +45,7 @@ for k=1:numel(P)
 end
 for k=1:numel(weights)
     term=weights(k)*q^delays(k); rebuilt=rebuilt+term;
-    components{end+1}=latexCalcul(subs(term,q,1/z));
+    components{end+1}=afficherZ(subs(term,q,1/z));
 end
 assert(isAlways(simplifyFraction(rebuilt-N/D)==0),'Décomposition exacte incomplète.');
 if isempty(components), components={'0'}; end
@@ -103,10 +105,10 @@ for i=1:numel(limits)-1
                 {['\frac{' latexCalcul(a) '}{(1-(' latexCalcul(p) ')z^{-1})^{' num2str(m) '}}\longleftrightarrow ' displayTerm]})];
         else
             prev=1/(1-p/z);
-            rows=[rows etapeZ(index,{['a=' latexCalcul(p)]},{latexCalcul(prev)})];
+            rows=[rows etapeZ(index,{['a=' latexCalcul(p)]},{afficherZ(prev)})];
             for j=2:m
-                rows=[rows etapeZ(7,{['X(z)=' latexCalcul(prev)]}, ...
-                    {['X(z)-\frac{z}{' num2str(j-1) '}\frac{dX(z)}{dz}=' latexCalcul(1/(1-p/z)^j)]})];
+                rows=[rows etapeZ(7,{['X(z)=' afficherZ(prev)]}, ...
+                    {['X(z)-\frac{z}{' num2str(j-1) '}\frac{dX(z)}{dz}=' afficherZ(1/(1-p/z)^j)]})];
                 prev=1/(1-p/z)^j;
             end
         end
@@ -119,7 +121,7 @@ for i=1:numel(limits)-1
         index=11; if d<0,index=12; elseif d==0,index=10; end
         arg=char(n-d);
         terms{end+1}=[latexCalcul(w) '\delta[' latexCalcul(n-d) ']']; copies{end+1}=[char(w) '*delta[' arg ']'];
-        rows=[rows etapeZ(index,{['n_0=' num2str(abs(d)) ',\quad A=' latexCalcul(w)]},{[terms{end} '\longleftrightarrow ' latexCalcul(w*z^(-d))]})];
+        rows=[rows etapeZ(index,{['n_0=' num2str(abs(d)) ',\quad A=' latexCalcul(w)]},{[terms{end} '\longleftrightarrow ' afficherZ(w*z^(-d))]})];
         funcs{end+1}=@(v) double(w)*(v==d);
     end
     if isempty(terms), terms={'0'}; copies={'0'}; end

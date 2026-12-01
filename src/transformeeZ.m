@@ -71,7 +71,7 @@ elseif stepFromTransfer
     [S.X,S.branches,S.rows]=echelonDepuisTransfert(S.H,info,z);
 else
     S.X=simplifyFraction(expressionRationnelleZ(raw));
-    [inverseRows,S.branches,openingCount]=inverseZ(S.X,info,false,entered,stepResponse);
+    [inverseRows,S.branches,openingCount]=inverseZ(S.X,info,false,entered);
 end
 S.X=simplifyFraction(S.X);
 if ~isempty(conditions)
@@ -296,7 +296,7 @@ for source=sourceBranches
         'Préciser les conditions nécessaires pour déterminer la RdC commune de H(z) et de l’échelon.');
     bounds=etendreRdCConvolution(common,radii,[sym(0) sym(inf)]);
     stepInfo.low=char(bounds(1)); stepInfo.high=char(bounds(2));
-    [steps,branch,openingCount]=inverseZ(X,stepInfo,false,['S(z)=' char(X)],true);
+    [steps,branch,openingCount]=inverseZ(X,stepInfo,false,['S(z)=' char(X)]);
     if isempty(branches), rows=[rows {{'title','Fractions partielles'}} steps(openingCount)]; end
     rows=[rows steps(openingCount+1:end)];
     branches=[branches branch];

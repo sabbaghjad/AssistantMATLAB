@@ -150,7 +150,7 @@ positive=find(contains(eqs,'z^{3}-4{,}5z^{2}+4z-0{,}5'),1);
 decomposition=find(strcmp(eqs,'Fractions partielles'),1);
 assert(isscalar(negative) && isscalar(positive) && isscalar(decomposition));
 assert(negative<positive && positive<decomposition);
-assert(contains(eqs{decomposition+1},'z-1') && ~contains(eqs{decomposition+1},'z^{-'));
+assert(contains(eqs{decomposition+1},'1-z^{-1}') && count(eqs{decomposition+1},'z^{-1}')==3);
 assert(numel(devoirE.answers)==8 && startsWith(devoirE.answers{1},'s[n]='));
 assert(any(contains(devoirE.answers,'Analyse\ LTI')) && any(strcmp(devoirE.answers,'\mathrm{IIR}')));
 assert(any(contains(devoirE.answers,'P\hat{o}les\ de}\ H(z)')) && ...

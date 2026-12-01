@@ -1,7 +1,6 @@
-function [rows,branches,openingCount]=inverseZ(X,info,unilaterale,entered,positivePowers)
+function [rows,branches,openingCount]=inverseZ(X,info,unilaterale,entered)
 if nargin<3, unilaterale=false; end
 if nargin<4, entered=''; end
-if nargin<5, positivePowers=false; end
 z=sym('z'); q=sym('q'); n=sym('n');
 afficherZ=@latexCalcul;
 name='X(z)'; sequence='x[n]';
@@ -41,7 +40,7 @@ components={}; rebuilt=sym(0);
 for k=1:numel(P)
     term=A(k)/(1-P(k)*q)^M(k);
     rebuilt=rebuilt+term;
-    components{end+1}=latexPartialTerm(A(k),P(k),M(k),positivePowers);
+    components{end+1}=latexPartialTerm(A(k),P(k),M(k));
 end
 for k=1:numel(weights)
     term=weights(k)*q^delays(k); rebuilt=rebuilt+term;
@@ -158,24 +157,14 @@ end
 term=[term gate];
 end
 
-function term=latexPartialTerm(weight,pole,power,positivePowers)
+function term=latexPartialTerm(weight,pole,power)
 sign='';
 if isAlways(imag(weight)==0 & real(weight)<0,'Unknown','false')
     sign='-';
     weight=-weight;
 end
 numerator=latexCalcul(weight);
-if positivePowers
-    denominator=['z-(' latexCalcul(pole) ')'];
-    if isAlways(imag(pole)==0,'Unknown','false')
-        if isAlways(pole<0,'Unknown','false'), denominator=['z+' latexCalcul(-pole)];
-        else, denominator=['z-' latexCalcul(pole)]; end
-    end
-    zPower='z';
-    if power>1, zPower=['z^{' num2str(power) '}']; end
-    if isequal(weight,sym(1)), numerator=zPower;
-    else, numerator=['\left(' numerator '\right)' zPower]; end
-elseif isAlways(imag(pole)==0 & real(pole)<0,'Unknown','false')
+if isAlways(imag(pole)==0 & real(pole)<0,'Unknown','false')
     denominator=['1+' latexCalcul(-pole) 'z^{-1}'];
 elseif isAlways(imag(pole)==0,'Unknown','false') || isequal(pole,sym(1))
     if isequal(pole,sym(1)), denominator='1-z^{-1}';

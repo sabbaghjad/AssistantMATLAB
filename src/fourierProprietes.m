@@ -1,4 +1,4 @@
-function [x,X,steps,conditions,lines]=fourierProprietes(raw,known)
+function [x,X,steps,conditions,lines,spectrumLatex]=fourierProprietes(raw,known)
 % Règles de la table ELE-265. Les dérivées sont distributionnelles.
 t=sym('t','real'); omega=sym('omega','real');
 j=sym(1i);
@@ -17,20 +17,21 @@ if numel(parts)==2
     if ~startsWith(pair,'X(omega)='), error('Indiquer X(omega)=... après le point-virgule.'); end
     F=expressionSpectrale(pair(10:end),omega,known);
     if isequal(F,sym(0))
-        [X,steps]=applySpectrum(char(parts(1)),F);
+        [X,steps,spectrumLatex]=applySpectrum(char(parts(1)),F);
         x=[];
         return
     end
     invF=expand(1/F);
     slope=diff(invF,omega);
-    if isequal(simplify(slope),sym(0)) || has(simplify(slope),omega)
-        [X,steps]=applySpectrum(char(parts(1)),F);
+    slopeSimple=simplify(slope);
+    if isequal(slopeSimple,sym(0)) || has(slopeSimple,omega)
+        [X,steps,spectrumLatex]=applySpectrum(char(parts(1)),F);
         x=[];
         return
     end
     C=simplify(j/slope); a=simplify(C*subs(invF,omega,0));
     if isempty(symvar(a)) && ~(real(double(a))>0)
-        [X,steps]=applySpectrum(char(parts(1)),F);
+        [X,steps,spectrumLatex]=applySpectrum(char(parts(1)),F);
         x=[];
         return
     end
@@ -83,7 +84,8 @@ if numel(parts)==2
         case 'Produit de deux exponentielles causales', rule='Exponentielles causales'; ref=paireFourier(rule);
         otherwise, ref=paireFourier(rule);
     end
-    steps=[steps etapeCalcul(rule,{ref,formula},params,{['Y(\omega)=' latexCalcul(simplify(X))]})];
+    spectrumLatex=latexCalcul(simplify(X));
+    steps=[steps etapeCalcul(rule,{ref,formula},params,{['Y(\omega)=' spectrumLatex]})];
     return
 end
 x=parse(char(parts(1))); X=sym(0);
@@ -144,14 +146,26 @@ for k=1:numel(terms)
             rule='Exponentielles causales'; refs={paireFourier(rule)};
             if direction==-1, rule='Inversion'; refs=[{paireFourier(rule)} refs]; end
     end
-    steps=[steps etapeCalcul(rule,[refs {formula}],params,{['\mathcal{F}\{' latexCalcul(q) '\}=' latexCalcul(Y)]})]; %#ok<AGROW>
+    timeLatex=latexCalcul(q);
+    termLatex=latexCalcul(Y);
+    steps=[steps etapeCalcul(rule,[refs {formula}],params,{['\mathcal{F}\{' timeLatex '\}=' termLatex]})]; %#ok<AGROW>
 end
 if numel(terms)>1
     steps=[etapeCalcul('Linéarité',{paireFourier('Linéarité')},{},{}) steps];
 end
 
 
-    function [Y,rows]=applySpectrum(op,F)
+if nargout>=6
+    shown=simplify(X);
+    % Réutiliser le rendu du terme uniquement si la forme affichée est identique.
+    if isscalar(terms) && isequal(shown,Y)
+        spectrumLatex=termLatex;
+    else
+        spectrumLatex=latexCalcul(shown);
+    end
+end
+
+    function [Y,rows,spectrumLatex]=applySpectrum(op,F)
         derivative=regexp(op,'^diff\(x\(t\),t,(\d+)\)$','tokens','once');
         affine=regexp(op,'^x\((.+)\)$','tokens','once');
         params={};
@@ -187,8 +201,10 @@ end
             error('Pour ce spectre, utiliser la dérivation, le changement d’échelle ou la convolution avec lui-même.');
         end
         refs=cellfun(@paireFourier,names,'UniformOutput',false);
+        inputLatex=latexCalcul(F);
+        spectrumLatex=latexCalcul(simplify(Y));
         rows=etapeCalcul(strjoin(names,' · '),refs,params, ...
-            {['X(\omega)=' latexCalcul(F)],formula,['Y(\omega)=' latexCalcul(simplify(Y))]});
+            {['X(\omega)=' inputLatex],formula,['Y(\omega)=' spectrumLatex]});
     end
 
     function value=parse(input)

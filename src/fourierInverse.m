@@ -1,4 +1,4 @@
-function [rows,formula,data,copyText]=fourierInverse(raw,parameters,trace)
+function [rows,formula,data,copyText,samplePlot]=fourierInverse(raw,parameters,trace)
 % Inverse bilatérale avec la convention 1/(2*pi) et les paires du cours.
 if nargin<3, trace=false; end
 t=sym('t','real'); w=sym('omega','real'); j=sym(1i);
@@ -64,7 +64,7 @@ for k=1:numel(parts)
             tr=struct('amp',A,'width',abs(B),'center',sym(0),'shape','sinc','mod','');
             squared=strcmp(card{3},'2');
         else
-            sol=fourierFenetres(src,parameters(relevant));
+            sol=fourierFenetres(src,parameters(relevant),false);
             tr=sol.terms;
         end
         if numel(tr)~=1 || ~isempty(tr.mod) || (squared && ~strcmp(tr.shape,'sinc'))
@@ -201,7 +201,16 @@ formula=['x(t)=' strrep(strjoin(pieces,'+'),'+-','-')];
 copyText=['x(t)=' strrep(strjoin(copyPieces,'+'),'+-','-')];
 if numel(parts)>1, rows=[rows etapeCalcul('Somme',{},{},{formula})]; end
 if ~isempty(filterComment), rows{end+1}={'text',filterComment}; end
-if trace && isempty(setdiff(symvar([x X spectralEdges reshape(timeNodes,1,[]) reshape(freqNodes,1,[])]),[t w]))
+if nargout>4
+    samplePlot=@() tracerInverse(data,x,X,t,w,spectralEdges,timeNodes,freqNodes);
+end
+if trace
+    data=tracerInverse(data,x,X,t,w,spectralEdges,timeNodes,freqNodes);
+end
+end
+
+function data=tracerInverse(data,x,X,t,w,spectralEdges,timeNodes,freqNodes)
+if isempty(setdiff(symvar([x X spectralEdges reshape(timeNodes,1,[]) reshape(freqNodes,1,[])]),[t w]))
     data.t=linspace(-12,12,2401);
     edges=double([spectralEdges reshape(freqNodes(:,1),1,[])]);
     extent=max([20 abs(edges)*1.2]);

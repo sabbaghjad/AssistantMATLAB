@@ -4,9 +4,13 @@ function R=racinesLaplace(X,s,entire)
 R=struct('poles',sym([]),'zeros',sym([]),'multiplicity',[], ...
     'polesKnown',true,'zerosKnown',true,'rational',false,'improper',false, ...
     'family',sym([]),'excluded',sym([]),'infiniteZeros',0);
-R.rational=isfinite(degre(N,s)) && isfinite(degre(D,s));
-N=retirerExponentielle(N,s); D=retirerExponentielle(D,s);
 dN=degre(N,s); dD=degre(D,s);
+R.rational=isfinite(dN) && isfinite(dD);
+[reducedN,changedN]=retirerExponentielle(N,s);
+[reducedD,changedD]=retirerExponentielle(D,s);
+N=reducedN; D=reducedD;
+if changedN, dN=degre(N,s); end
+if changedD, dD=degre(D,s); end
 if R.rational
     R.improper=dN>dD;
     if ~isequal(N,sym(0)), R.infiniteZeros=max(0,dD-dN); end
@@ -55,13 +59,14 @@ catch
 end
 end
 
-function out=retirerExponentielle(P,s)
+function [out,changed]=retirerExponentielle(P,s)
 % Un facteur exponentiel de s est entier et ne s’annule jamais.
 factors={P};
 if isSymType(P,'times'), factors=children(P); end
 keep=cellfun(@(factor) ~isSymType(factor,'exp') || ~has(factor,s),factors);
-out=sym(1);
-if any(keep), out=prod([factors{keep}]); end
+changed=~all(keep);
+out=P;
+if changed, out=prod([sym(1) factors{keep}]); end
 end
 
 function [rootsP,multiplicity]=racinesPolynomiales(P,s,d)
@@ -69,6 +74,7 @@ rootsP=sym([]); multiplicity=[];
 if d==0, return; end
 rootsP=reshape(unique(solve(P==0,s,'MaxDegree',4)),1,[]);
 multiplicity=ones(size(rootsP));
+if numel(rootsP)==d, return; end
 for k=1:numel(rootsP)
     while multiplicity(k)<d && isAlways(subs(diff(P,s,multiplicity(k)),s,rootsP(k))==0,'Unknown','false')
         multiplicity(k)=multiplicity(k)+1;

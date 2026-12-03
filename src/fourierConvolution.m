@@ -17,7 +17,7 @@ for k=1:numel(operands)
     elseif ~isempty(regexpi(input,'rect|trian|sinc','once'))
         names=regexp(input,'[A-Za-z]\w*','match');
         relevant=cellfun(@(p) ismember(strtrim(extractBefore(string(p),'=')),string(names)),parameters);
-        sol=fourierFenetres(input,parameters(relevant));
+        sol=fourierFenetres(input,parameters(relevant),false);
         pieces=arrayfun(@(term) latexFenetre(struct('terms',term)),sol.terms,'UniformOutput',false);
         name=sprintf('X_{%d}',k);
         rows=[rows demarcheFormes(sol.terms,pieces,name)];

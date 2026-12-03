@@ -1,0 +1,45 @@
+# Historique d’AssistantMATLAB
+
+## Version stable — clôture de l’optimisation
+
+- Intégration du LaTeX du spectre de Fourier directe dans la réponse à partir du rendu déjà produit pendant la démarche, avec le formatage habituel pour les formes qui diffèrent.
+- Sur le portable, callback de 339 à 293 ms sans tracé et de 486 à 453 ms avec tracé. Gains mesurés de 13,6 % et 6,8 %. Le test vérifie la fidélité du texte, y compris pour un spectre nul.
+- Conservation des trois phases, des tests et du banc général. Retrait des instantanés redondants, comparateurs de campagne et diagnostics intermédiaires. La [synthèse des gains](CONTEXTE_PROJET.md#résultats-consolidés-de-phase-3) reste disponible.
+- Établissement de la branche GitHub comme référence stable. Le développement se poursuit sur le bureau et le portable récupère les versions publiées.
+
+## Après le 30 novembre 2026 — trois phases de performance
+
+Les rapports et fichiers de mesure datent de la campagne MATLAB R2026a Update 5. Les phases ci-dessous sont ordonnées selon leur réalisation.
+
+### Phase 3 — calcul hybride
+
+- Calcul des résidus des pôles simples en Z par substitution groupée dans la formule exacte R/D′. Suppression de calculs de multiplicité lorsque le nombre de racines distinctes atteint le degré.
+- Repli algébrique pour la carte Z. Ajout d’une voie numérique pour échantillonner des termes simples dont le pôle positif est exactement une puissance entière de deux. Cache borné du rendu des scalaires rationnels.
+- Campagne comparative sur le bureau et le portable. Contrôle ciblé des pôles multiples, complexes, annulés et près du cercle unité, dont 1 ± 2⁻³⁰.
+- Sur le bureau, inverse Z avec interface de 826 à 638 ms et calcul avec démarche de 434 à 288 ms. Les contraintes de démarche et de rendu restent couvertes par les tests.
+
+### Phase 2 — audit comparatif ELE265_Interface
+
+- Profilage dans les deux applications de trois scénarios communs Fourier, Laplace et Z. Analyse de l’écart entre les fractions partielles numériques et exactes ainsi que des coûts de rendu des deux interfaces.
+- Réutilisation de degrés dans `racinesLaplace`. Réutilisation du LaTeX des fractions partielles et des contributions pour chaque pôle et côté dans `inverseLaplace`. Réutilisation des contributions, labels et fonctions d’échantillonnage dans `inverseZ`. Suppression de la dernière dérivée inutilisée.
+- Sur le bureau, temps isolés de Laplace et Z réduits respectivement de 24,3 % et 19,0 %. Quinze tests réussis et dix parcours de rendu identiques.
+
+### Phase 1 — suppression de travail redondant
+
+- Réutilisation des libellés de démarche et des résultats Fourier, report du calcul de tracé inverse et de la construction des axes spectraux inutilisés, réduction des effacements d’axes et des reconstructions de carte lors d’un changement de composante.
+- Bancs de calcul et de callbacks, tests MATLAB Unit Testing et comparaison des mesures bureau/portable. Sur le bureau, exemples mesurés de 502 à 211 ms pour Fourier fenêtres et de 1 269 à 804 ms pour Z inverse avec interface.
+
+## Historique Git avant l’audit
+
+| Date | Commit | Modification |
+|---|---|---|
+| 2026-11-30 | `85d2622` | Fractions partielles de la réponse à l’échelon en puissances négatives de z. |
+| 2026-11-30 | `6f98507` | Corrections de l’échantillonnage Fourier et de la notation des équations en Z. |
+| 2026-11-27 | `39b2a47` | Simplification de la Z directe et clarification de la réponse à l’échelon. |
+| 2026-11-27 | `bde1a7b` | Retrait de MathLive et mise à jour des tests Fourier. |
+| 2026-11-27 | `b530c1d` | Convolution directe en Laplace et Z. |
+| 2026-11-27 | `0f144d0` | Extension du catalogue et des opérations Z et Laplace. |
+| 2026-11-27 | `5dfc7ad` | Fourier et catalogue de saisie. |
+| 2026-11-27 | `4a4a92b` | Opérations de Laplace et harmonisation des démarches. |
+| 2026-11-24 | `fdd525d` | Aide-mémoire Fourier. |
+| 2026-11-24 | `a09e617` | Initialisation du projet. |

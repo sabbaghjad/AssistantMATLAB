@@ -6,7 +6,7 @@ data=struct('time',[],'spectrum',[],'discrete',false);
 if isempty(T) || ~isempty(extra), error('Ajouter la période après le motif, par exemple ; T=11.'); end
 spectral=~isempty(regexp(char(parts(1)),'\<(w|omega)\>','once'));
 motif=regexprep(char(parts(1)),'\<(w|omega)\>','t');
-sol=fourierFenetres(motif,{});
+sol=fourierFenetres(motif,{},false);
 if ~all(ismember({sol.terms.shape},{'rect','trian'})) || any(~cellfun(@isempty,{sol.terms.mod}))
     error('Saisir un motif formé de rectangles et de triangles non modulés.');
 end

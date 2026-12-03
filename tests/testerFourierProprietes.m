@@ -38,7 +38,8 @@ for variant=[false true]
         if ~any(endsWith(string({findall(fig,'Type','uilabel').Text}),'· Résultat'))
             disp({findall(fig,'Type','uilabel').Text}'); error('Interface : %s',q{k});
         end
-        [~,X]=fourierProprietes(q{k},known{k});
+        [~,X,~,~,~,spectrumLatex]=fourierProprietes(q{k},known{k});
+        assert(strcmp(spectrumLatex,latexCalcul(simplify(X))),q{k});
         values=double(subs(X,omega,w));
         assert(max(abs(values-references{k}))<1e-9,q{k});
         if variant || k>5
@@ -46,6 +47,8 @@ for variant=[false true]
         end
     end
 end
+[~,X,~,~,~,spectrumLatex]=fourierProprietes('diff(x(t),t,2); X(omega)=0',{});
+assert(isequal(X,sym(0)) && strcmp(spectrumLatex,'0'));
 toggle=findall(fig,'Text','Replier la saisie');
 tabs=findall(fig,'Type','uitabgroup');
 resultPanel=tabs.Parent.Parent;

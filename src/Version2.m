@@ -102,6 +102,8 @@ function figureUI = Version2
     textGrid.Scrollable='on';
     textGrid.Padding=[17 17 17 17];
     textGrid.RowSpacing=8;
+    stepLabels=gobjects(1,0);
+    stepKinds={};
     graphGrid=uigridlayout(graphTab,[2 1]);
     graphGrid.RowHeight={0,'1x'};
     zControls=uigridlayout(graphGrid,[1 2]);
@@ -119,6 +121,7 @@ function figureUI = Version2
     spectraTab=[];
     spectrumGrid=[];
     axesSpec=gobjects(1,0);
+    tabs.SelectionChangedFcn=@tabChanged;
     updateHints([],[]);
     writeRows({{'title','Bienvenue'}, ...
         {'text','1) Choisis Fourier, Laplace ou Z et directe ou inverse.'}, ...
@@ -130,13 +133,15 @@ function figureUI = Version2
     % --------------------------------------------------------------
     function updateHints(~,~)
         isFourier=strcmp(modeBox.Value,'Fourier');
-        if isFourier
-            operationBox.Items={'Directe','Inverse','Énergie', ...
-                'Échantillonnage','Comparer les spectres'};
-        elseif strcmp(modeBox.Value,'Z')
-            operationBox.Items={'Directe','Inverse','Fonction de transfert','Réalisation de filtre','Équation aux différences'};
-        else
-            operationBox.Items={'Directe','Inverse','Réponse à une entrée','Réponse à l’échelon','Équation différentielle'};
+        if isempty(taskKey) || ~strcmp(modeBox.Value,taskKey{1})
+            if isFourier
+                operationBox.Items={'Directe','Inverse','Énergie', ...
+                    'Échantillonnage','Comparer les spectres'};
+            elseif strcmp(modeBox.Value,'Z')
+                operationBox.Items={'Directe','Inverse','Fonction de transfert','Réalisation de filtre','Équation aux différences'};
+            else
+                operationBox.Items={'Directe','Inverse','Réponse à une entrée','Réponse à l’échelon','Équation différentielle'};
+            end
         end
         currentTask={modeBox.Value,operationBox.Value};
         if isequal(currentTask,taskKey), return; end
@@ -145,7 +150,6 @@ function figureUI = Version2
         if isFourier && isempty(spectraTab)
             spectraTab=uitab(tabs,'Title','Spectre de Fourier');
             spectrumGrid=uigridlayout(spectraTab,[2 2]);
-            configureSpectrum(4);
         elseif ~isFourier && ~isempty(spectraTab)
             if isequal(tabs.SelectedTab,spectraTab), tabs.SelectedTab=answerTab; end
             delete(spectraTab);
@@ -307,8 +311,8 @@ function figureUI = Version2
     % --------------------------------------------------------------
     function writeRows(rows)
         answerGrid.RowHeight{3}='fit'; answer.FontSize=24;
-        delete(textGrid.Children);
         copyButton.Enable='on';
+        if isempty(rows), rows={{'text','Aucun resultat.'}}; end
         number=0;
         for k=1:numel(rows)
             if strcmp(rows{k}{1},'title') && numel(rows)>1 && ~strcmp(rows{k}{2},'Resolution impossible avec les donnees actuelles')
@@ -329,28 +333,39 @@ function figureUI = Version2
                 answer.Text=rows{rr}{2}; break
             end
         end
-        if isempty(rows), rows={{'text','Aucun resultat.'}}; end
-        heights=cell(1,numel(rows));
+        count=numel(rows);
+        if count<numel(stepLabels)
+            delete(stepLabels(count+1:end));
+            stepLabels(count+1:end)=[];
+            stepKinds(count+1:end)=[];
+        end
+        heights=cell(1,count);
         for ii=1:numel(rows)
             kind=rows{ii}{1}; txt=char(rows{ii}{2});
             switch kind
                 case 'title'
                     heights{ii}=37;
-                    c=uilabel(textGrid,'Text',txt,'FontSize',16, ...
-                        'FontWeight','bold','FontColor',[0.14 0.23 0.42], ...
-                        'WordWrap','on');
+                    style={'FontSize',16,'FontWeight','bold','FontColor',[0.14 0.23 0.42],'WordWrap','on'};
                 case 'eq'
                     [heights{ii},fontSize]=equationSize(txt);
-                    c=uilabel(textGrid,'Text',['$' txt '$'], ...
-                        'Interpreter','latex','FontSize',fontSize, ...
-                        'FontColor',[0.10 0.16 0.29]);
+                    txt=['$' txt '$'];
+                    style={'Interpreter','latex','FontSize',fontSize,'FontColor',[0.10 0.16 0.29]};
                 otherwise
                     heights{ii}=max(60,24*ceil(strlength(txt)/55));
-                    c=uilabel(textGrid,'Text',txt,'FontSize',13, ...
-                        'WordWrap','on','FontColor',[0.25 0.31 0.39]);
+                    style={'FontSize',13,'WordWrap','on','FontColor',[0.25 0.31 0.39]};
             end
-            c.Layout.Row=ii;
-            c.Layout.Column=1;
+            if ii<=numel(stepLabels) && strcmp(stepKinds{ii},kind)
+                label=stepLabels(ii);
+                if ~strcmp(label.Text,txt), label.Text=txt; end
+                if strcmp(kind,'eq'), label.FontSize=fontSize; end
+            else
+                if ii<=numel(stepLabels), delete(stepLabels(ii)); end
+                label=uilabel(textGrid,'Text',txt,style{:});
+                label.Layout.Row=ii;
+                label.Layout.Column=1;
+                stepLabels(ii)=label;
+                stepKinds{ii}=kind;
+            end
         end
         textGrid.RowHeight=heights;
     end
@@ -366,11 +381,11 @@ function figureUI = Version2
         zReplies={}; copyBranch.Visible='off'; answerGrid.RowHeight{2}=0;
         solvedInput=equationBox.Value;
         copyText=''; copyButton.Enable='off'; copyButton.Text='Copier pour la saisie';
-        if ~isempty(spectraTab)
-            configureSpectrum(4);
-            for ax=axesSpec, cla(ax); end
+        for ax=axesSpec
+            if ~isempty(ax.Children), cla(ax); end
         end
-        cla(graphAx); xlim(graphAx,'auto');
+        if ~isempty(graphAx.Children), cla(graphAx); end
+        xlim(graphAx,'auto');
         try
             if strcmp(modeBox.Value,'Fourier') && ismember(operationBox.Value,{'Inverse','Énergie'}) && ...
                     contains(equationBox.Value,';')
@@ -488,10 +503,10 @@ function figureUI = Version2
                 error('Entre d''abord l''equation fournie dans l''enonce.');
             end
             if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Inverse')
-                [rows,formula,~,copyText]=fourierInverse(raw,info.parameters);
                 if drawBox.Value
+                    [rows,formula,~,copyText,samplePlot]=fourierInverse(raw,info.parameters);
                     try
-                        [~,~,data]=fourierInverse(raw,info.parameters,true);
+                        data=samplePlot();
                         if data.canPlot
                             plotInverseFourier(data);
                         else
@@ -500,6 +515,8 @@ function figureUI = Version2
                     catch err
                         rows=add(rows,'text',['Graphiques · ' err.message]);
                     end
+                else
+                    [rows,formula,~,copyText]=fourierInverse(raw,info.parameters);
                 end
                 writeRows(rows); showAnswer({formula}); tabs.SelectedTab=answerTab;
                 return
@@ -605,6 +622,7 @@ function figureUI = Version2
                     configureSpectrum(numel(curves));
                 else
                     [R,curves,answers,copyText]=fourierEchantillonnage(raw,operationBox.Value,info.parameters,drawBox.Value);
+                    if drawBox.Value && ~isempty(curves), configureSpectrum(4); end
                 end
                 copyButton.Enable='on';
                 writeRows(R);
@@ -734,11 +752,12 @@ function figureUI = Version2
 
     function refreshZ(source,~)
         if isempty(zPlot) && isempty(laplacePlot), return; end
+        updateMap=~isequal(source,componentBox);
         if isempty(laplacePlot)
             idx=find(strcmp(branchBox.Items,branchBox.Value),1);
-            tracerZ(graphAx,rocAx,zPlot,idx,componentBox.Value);
+            tracerZ(graphAx,rocAx,zPlot,idx,componentBox.Value,updateMap);
         else
-            if strcmp(laplaceRocBox.Visible,'on')
+            if updateMap && strcmp(laplaceRocBox.Visible,'on')
                 if isequal(source,laplaceRocBox)
                     branchBox.Value=laplaceRocBox.Value;
                 else
@@ -746,7 +765,7 @@ function figureUI = Version2
                 end
             end
             idx=find(strcmp(branchBox.Items,branchBox.Value),1);
-            tracerLaplace(graphAx,rocAx,laplacePlot,idx,componentBox.Value);
+            tracerLaplace(graphAx,rocAx,laplacePlot,idx,componentBox.Value,updateMap);
         end
     end
 
@@ -816,6 +835,12 @@ function figureUI = Version2
         end
     end
 
+    function tabChanged(~,event)
+        if ~isempty(spectrumGrid) && isequal(event.NewValue,spectraTab) && isempty(axesSpec)
+            configureSpectrum(4);
+        end
+    end
+
     function configureSpectrum(count)
         if numel(axesSpec)==count, return; end
         delete(axesSpec);
@@ -828,17 +853,20 @@ function figureUI = Version2
         for k=1:count, axesSpec(k)=uiaxes(spectrumGrid); end
     end
     function showProperties(raw,info)
-        [~,X,steps,conditions]=fourierProprietes(raw,info.parameters);
+        [xp,X,steps,conditions,impulses,spectrumLatex]=fourierProprietes(raw,info.parameters);
         copyText=['X(w)=' char(subs(X,sym('omega','real'),sym('w')))];
         if contains(raw,';'), lhs='y'; else, lhs='x'; end
         R=steps;
         for k=1:numel(conditions), R=add(R,'eq',conditions{k}); end
         R=add(R,'title','Résultat');
-        formula=[upper(lhs) '(\omega)=' latexCalcul(simplify(X))];
+        formula=[upper(lhs) '(\omega)=' spectrumLatex];
         R=add(R,'eq',formula);
         if drawBox.Value
             try
-                [xp,F,~,~,impulses]=fourierProprietes(raw,[info.parameters info.plotValues]);
+                F=X;
+                if ~isempty(info.plotValues)
+                    [xp,F,~,~,impulses]=fourierProprietes(raw,[info.parameters info.plotValues]);
+                end
                 t=sym('t','real'); omega=sym('omega','real');
                 span=[-8 8];
                 if ~isempty(info.plotRange)
@@ -881,6 +909,7 @@ function figureUI = Version2
     end
 
     function plotSpectrum(w,X)
+        configureSpectrum(4);
         phase=angle(X); phase(abs(X)<=max(abs(X))*1e-10)=NaN;
         data={abs(X),phase,real(X),imag(X)};
         labels={'Module','Phase (rad)','Partie réelle','Partie imaginaire'};
@@ -921,14 +950,17 @@ function figureUI = Version2
 
     function solveWindows(raw,info)
         if ~isempty(info.support), error('La fenêtre définit déjà le support. Saisir une fenêtre par intervalle.'); end
-        sol=fourierFenetres(raw,info.parameters);
+        sol=fourierFenetres(raw,info.parameters,false);
         [~,spectrumInput]=spectreFenetres(sol);
         copyText=['X(omega)=' spectrumInput];
         pieces=arrayfun(@(term) latexFenetre(struct('terms',term)),sol.terms,'UniformOutput',false);
         R=demarcheFormes(sol.terms,pieces,'X');
         if drawBox.Value
             try
-                preview=fourierFenetres(raw,[info.parameters info.plotValues]);
+                preview=sol;
+                if ~isempty(info.plotValues)
+                    preview=fourierFenetres(raw,[info.parameters info.plotValues],false);
+                end
                 terms=preview.terms; widths=double([terms.width]); centers=double([terms.center]);
                 cardinal=strcmp({terms.shape},'sinc');
                 durations=widths; durations(cardinal)=12*pi./widths(cardinal);
@@ -944,12 +976,7 @@ function figureUI = Version2
                 bound=max([abs(double([terms.freq]))+8*pi./durations, 1.5*widths(cardinal)]);
                 w=linspace(-bound,bound,2401); [x,X]=fourierCourbes(terms,t,w);
                 plot(graphAx,t,x); xlabel(graphAx,'t (s)'); ylabel(graphAx,'x(t)'); grid(graphAx,'on');
-                phase=angle(X); phase(abs(X)<=max(abs(X))*1e-10)=NaN;
-                data={abs(X),phase,real(X),imag(X)}; labels={'Module','Phase (rad)','Partie réelle','Partie imaginaire'};
-                for k=1:4
-                    plot(axesSpec(k),w,data{k}); title(axesSpec(k),labels{k});
-                    xlabel(axesSpec(k),'ω (rad/s)'); grid(axesSpec(k),'on');
-                end
+                plotSpectrum(w,X);
             catch err
                 symbols=symvar([sol.terms.width sol.terms.amp sol.terms.center sol.terms.freq]);
                 if ~isempty(symbols) && isempty(info.plotValues)

@@ -13,3 +13,12 @@
 .env.*
 .DS_Store
 Thumbs.db
+
+# Archives de travail et données de diagnostic privées.
+*.zip
+*.log
+*.xlsx
+/ModificationLaptop/
+/ModificationsLaptop/
+/ELE265_MATLAB_Examen_Final/
+/benchmarks/portable/

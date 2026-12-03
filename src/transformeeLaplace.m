@@ -124,9 +124,8 @@ if response
         assert(~has(E(2),s),'Utiliser X(s)= pour une entrée dans le domaine de Laplace.');
     end
     [X,xBounds,xRows]=entreeLaplace(E(2),s,t,inputFrequency,inputInfo,inputBounds);
-    [S.X,candidates,details]=produitLaplace(E(1),X,xBounds,s,specified,info,systemStable,systemUnstable,xRows);
+    [S.X,candidates,details,R]=produitLaplace(E(1),X,xBounds,s,specified,info,systemStable,systemUnstable,xRows);
     S.rows=[S.rows details];
-    entire=false;
 elseif convolution
     assert(~any(has(E,s),'all'),'Saisir les signaux de la convolution dans le domaine t.');
     [S.X,bounds,details,side]=convolutionLaplace(E,t,s,info.support,name);
@@ -145,7 +144,7 @@ else
     entire=false;
 end
 freqName=[name '(s)'];
-R=racinesLaplace(S.X,s,entire);
+if ~response, R=racinesLaplace(S.X,s,entire); end
 [N,D]=fractionReduite(S.X,s,R.rational);
 if convolution
     if R.polesKnown
@@ -280,7 +279,7 @@ else
 end
 end
 
-function [Y,bounds,rows]=produitLaplace(H,X,xBounds,s,specified,info,stable,unstable,xRows)
+function [Y,bounds,rows,RY]=produitLaplace(H,X,xBounds,s,specified,info,stable,unstable,xRows)
 H=simplifyFraction(simplify(H));
 R=racinesLaplace(H,s,false);
 assert(R.rational,'Saisir une fonction de transfert rationnelle en s.');

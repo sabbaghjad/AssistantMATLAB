@@ -9,6 +9,7 @@ if ~isequal(quotient,sym(0)) && ~isequal(D,sym(1))
 end
 
 poles=rootsInfo.poles;
+impulseCount=numel(terms);
 coefficients=sym([]); termPoles=sym([]); orders=[];
 for j=1:numel(poles)
     p=poles(j); m=rootsInfo.multiplicity(j);
@@ -27,6 +28,7 @@ for j=1:numel(poles)
 end
 if ~isempty(poles)
     [parts,rounded]=cellfun(@latexCalcul,terms,'UniformOutput',false);
+    frequencyText=parts(impulseCount+1:end);
     total=strrep(strjoin(parts,'+'),'+-','-');
     relation='='; if any([rounded{:}]), relation='\approx '; end
     algebra=[algebra etapeCalcul('Décomposition en fractions partielles',{}, {}, ...
@@ -34,6 +36,8 @@ if ~isempty(poles)
 end
 
 conjugates=pairesConjuguees(termPoles,coefficients,orders);
+% Un terme garde la même paire et la même démarche pour un côté donné.
+termCache=cell(numel(coefficients),2);
 signals=sym(zeros(1,size(regions,1)));
 steps=cell(size(signals));
 if nargout>3, modes=cell(size(signals)); end
@@ -48,7 +52,13 @@ for branch=1:size(regions,1)
         right=isAlways(real(p)<=lo,'Unknown','false');
         assert(right || isAlways(real(p)>=hi,'Unknown','false'), ...
             'La RdC ne peut contenir de pôle. Préciser l’ordre des bornes et des pôles.');
-        [y,pairRows]=inverserTerme(p,c,k,right,s,t);
+        side=1+right;
+        if isempty(termCache{j,side})
+            [y,pairRows]=inverserTerme(p,c,k,right,s,t,frequencyText{j});
+            termCache{j,side}={y,pairRows};
+        else
+            [y,pairRows]=deal(termCache{j,side}{:});
+        end
         rows=[rows pairRows]; %#ok<AGROW>
         partner=conjugates(j);
         if partner~=0 && j>partner, continue; end
@@ -104,12 +114,11 @@ for j=1:numel(power)
     y=c(j)*impulse;
     x=x+y;
     terms{end+1}=c(j)*power(j); %#ok<AGROW>
-    rows=[rows etapeLaplace(id,{}, {transition(terms{end},y)})]; %#ok<AGROW>
+    rows=[rows etapeLaplace(id,{}, {transition(latexCalcul(terms{end}),y)})]; %#ok<AGROW>
 end
 end
 
-function [y,rows]=inverserTerme(p,c,k,right,s,t)
-term=c/(s-p)^k;
+function [y,rows]=inverserTerme(p,c,k,right,s,t,frequencyText)
 base=c*t^(k-1)*exp(p*t)/factorial(sym(k-1));
 if right, y=base*heaviside(t); else, y=-base*heaviside(-t); end
 parameters={['p=' latexCalcul(p) ',\quad C=' latexCalcul(c)]};
@@ -123,7 +132,7 @@ if k==1
     if right
         parameters=[{'\frac{C}{s-p}\longleftrightarrow Ce^{pt}u(t)'} parameters];
     end
-    rows=etapeLaplace(id,parameters,{transition(term,y)});
+    rows=etapeLaplace(id,parameters,{transition(frequencyText,y)});
     return
 end
 id='exponentielleP';
@@ -132,16 +141,16 @@ if k>2
     parameters{end+1}=['n=' num2str(k-1)];
 end
 if right
-    rows=etapeLaplace(id,parameters,{transition(term,y)});
+    rows=etapeLaplace(id,parameters,{transition(frequencyText,y)});
 else
     reflectedFreq=(-1)^k*c/(s+p)^k;
     reflectedTime=subs(y,t,-t);
     parameters{1}=['p=' latexCalcul(-p) ',\quad C=' latexCalcul((-1)^k*c)];
-    rows=[etapeLaplace(id,parameters,{transition(reflectedFreq,reflectedTime)}) ...
-        etapeLaplace('inversion',{}, {transition(term,y)})];
+    rows=[etapeLaplace(id,parameters,{transition(latexCalcul(reflectedFreq),reflectedTime)}) ...
+        etapeLaplace('inversion',{}, {transition(frequencyText,y)})];
 end
 end
 
-function eq=transition(freq,time)
-eq=[notationCours(latexCalcul(freq)) '\longleftrightarrow ' notationCours(latexCalcul(time))];
+function eq=transition(frequencyText,time)
+eq=[notationCours(frequencyText) '\longleftrightarrow ' notationCours(latexCalcul(time))];
 end

@@ -10,4 +10,6 @@ Application MATLAB en français pour étudier les signaux et les systèmes. Elle
 
 Le projet est testé sous MATLAB R2026a avec Symbolic Math Toolbox et Signal Processing Toolbox.
 
+Le [contexte du projet](CONTEXTE_PROJET.md) décrit l’architecture, les tests, le banc de performance et les gains mesurés. Le [journal des changements](CHANGELOG.md) retrace les versions.
+
 Les PDF, les corrigés et les notes de travail liées au cours sont conservés en local. Le code du dépôt suffit pour lancer l’application.

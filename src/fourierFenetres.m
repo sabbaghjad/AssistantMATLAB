@@ -1,8 +1,9 @@
-function sol = fourierFenetres(raw, known)
+function sol = fourierFenetres(raw, known, withText)
 % Transformée bilatérale ELE-265 pour une somme de fenêtres modulées.
 arguments
     raw (1,1) string
     known cell = {}
+    withText (1,1) logical = true % Inclure les résumés de format texte.
 end
 src = regexprep(char(raw),'\s+','');
 reading=src;
@@ -48,8 +49,10 @@ for k=1:numel(parts)
         if strcmpi(card.kind,'sincpi'), B=sym(pi)*B; end
         if isequal(B,sym(0)), error('Une échelle nulle donne un signal constant. Utiliser une transformée à raies.'); end
         sol.terms(end+1)=struct('shape','sinc','amp',A,'center',sym(0),'width',B,'mod','','freq',sym(0));
-        sol.steps{end+1}=sprintf('Dualité rectangle–sinc et changement d’échelle : pour sin(Bt)/(Bt), le spectre est un rectangle de demi-largeur B = %s rad/s.',texteCalcul(B));
-        sol.params{end+1}=sprintf('Support temporel infini. Bande |ω| ≤ %s rad/s, pour %s > 0.',texteCalcul(B),texteCalcul(B));
+        if ~withText, continue; end
+        shownB=texteCalcul(B);
+        sol.steps{end+1}=sprintf('Dualité rectangle–sinc et changement d’échelle : pour sin(Bt)/(Bt), le spectre est un rectangle de demi-largeur B = %s rad/s.',shownB);
+        sol.params{end+1}=sprintf('Support temporel infini. Bande |ω| ≤ %s rad/s, pour %s > 0.',shownB,shownB);
         spectra{end+1}=sprintf('(%s)·rect(ω,%s)',texteCalcul(A*sym(pi)/B),texteCalcul(2*B));
         continue
     end
@@ -78,26 +81,31 @@ for k=1:numel(parts)
     if isempty(symvar(width)) && double(width)<=0, error('La largeur totale doit être strictement positive.'); end
     tr=struct('shape',m.shape,'amp',amp,'center',center,'width',width,'mod',mod,'freq',freq);
     sol.terms(end+1)=tr;
+    if ~withText, continue; end
     if strcmp(tr.shape,'rect')
         pair='Rectangle : T sinc(ωT/2)'; factor=width; argscale=width/2; power='';
     else
         pair='Triangle : (T/2) sinc²(ωT/4)'; factor=width/2; argscale=width/4; power='²';
     end
-    kernel=@(w) sprintf('(%s)·sinc((%s)·%s)%s·exp(−j·%s·(%s))',texteCalcul(amp*factor),texteCalcul(argscale),w,power,w,texteCalcul(center));
+    gain=texteCalcul(amp*factor); scale=texteCalcul(argscale);
+    shownCenter=texteCalcul(center); shownWidth=texteCalcul(width);
+    kernel=@(w) sprintf('(%s)·sinc((%s)·%s)%s·exp(−j·%s·(%s))',gain,scale,w,power,w,shownCenter);
     spec=kernel('ω');
-    sol.steps{end+1}=sprintf('%s. Amplitude %s, largeur %s s, centre %s s. Décalage : multiplier par exp(−jωc).',pair,texteCalcul(amp),texteCalcul(width),texteCalcul(center));
+    sol.steps{end+1}=sprintf('%s. Amplitude %s, largeur %s s, centre %s s. Décalage : multiplier par exp(−jωc).',pair,texteCalcul(amp),shownWidth,shownCenter);
     if ~isempty(mod)
-        lo=kernel(['(ω−(' texteCalcul(freq) '))']); hi=kernel(['(ω+(' texteCalcul(freq) '))']);
+        shownFreq=texteCalcul(freq);
+        lo=kernel(['(ω−(' shownFreq '))']); hi=kernel(['(ω+(' shownFreq '))']);
         if strcmp(mod,'sin'), spec=['(' lo ' − ' hi ')/(2j)'];
         elseif strcmp(mod,'cos'), spec=['(' lo ' + ' hi ')/2'];
         else, spec=[spec ' + (' lo ' + ' hi ')/2']; end
-        sol.steps{end+1}=['Modulation par exponentielles complexes, pulsation ' texteCalcul(freq) ' rad/s.'];
+        sol.steps{end+1}=['Modulation par exponentielles complexes, pulsation ' shownFreq ' rad/s.'];
     end
     spectra{end+1}=spec;
-    sol.params{end+1}=sprintf('Terme %d : bornes c ± T/2 = [%s, %s] s. Condition : %s > 0.',k,texteCalcul(center-width/2),texteCalcul(center+width/2),texteCalcul(width));
+    sol.params{end+1}=sprintf('Terme %d : bornes c ± T/2 = [%s, %s] s. Condition : %s > 0.',k,texteCalcul(center-width/2),texteCalcul(center+width/2),shownWidth);
 end
 unused=setdiff(fieldnames(vars),used);
 if ~isempty(unused), error('Paramètre absent de l’expression : %s.',unused{1}); end
+if ~withText, return; end
 sol.reading=regexprep(reading,'^x\(t\)=','','ignorecase'); sol.result=strjoin(spectra,' + ');
 if numel(parts)>1, sol.steps{end+1}='Linéarité : additionner les spectres complexes de chaque terme.'; end
 end

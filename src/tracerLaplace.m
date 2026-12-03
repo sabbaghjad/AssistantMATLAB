@@ -1,7 +1,10 @@
-function tracerLaplace(timeAxes,mapAxes,S,index,component)
+function tracerLaplace(timeAxes,mapAxes,S,index,component,updateMap)
+if nargin<6, updateMap=true; end
 B=S.branches(index);
-cla(timeAxes,'reset'); cla(mapAxes,'reset');
+cla(timeAxes,'reset');
+if updateMap, cla(mapAxes,'reset'); end
 tracerSignal(timeAxes,B.expression,S.range,S.timeName,component);
+if ~updateMap, return; end
 R=S.roots;
 try
     bounds=double(B.bounds);
@@ -73,7 +76,9 @@ if isscalar(values), values=repmat(values,size(time)); end
 plot(ax,time,composante(values,component),'LineWidth',1.5);
 hold(ax,'on');
 skipped=false;
-for term=decomposer(expand(x))
+terms=sym([]);
+if ~isempty(nodes), terms=decomposer(expand(x)); end
+for term=terms
     node=findSymType(term,'dirac');
     if isempty(node), continue; end
     arg=children(node);

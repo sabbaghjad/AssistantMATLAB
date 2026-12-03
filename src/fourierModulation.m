@@ -52,7 +52,7 @@ if ~isempty(extra)
     spectrum=regexprep(char(extra(1)),'^\s*[Xx]\((w|omega)\)\s*=','');
     if ~isempty(regexpi(spectrum,'(?:rect|trian)\(','once'))
         try
-            sol=fourierFenetres(regexprep(spectrum,'\<(w|omega)\>','t'),parameters);
+            sol=fourierFenetres(regexprep(spectrum,'\<(w|omega)\>','t'),parameters,false);
             bounds=double([sol.terms.center])+[-1;1].*double([sol.terms.width])/2;
             compact=all(isfinite(bounds),'all') && all(ismember({sol.terms.shape},{'rect','trian'}));
         catch

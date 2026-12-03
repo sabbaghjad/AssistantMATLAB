@@ -26,7 +26,7 @@ elseif strcmp(method,'parseval') && contains(raw,'sinc(')
     return
 elseif ~isempty(regexpi(raw,'(?:rect|trian|sinc)','once'))
     signal=regexprep(raw,'^x\(t\)\s*=\s*','');
-    sol=fourierFenetres(signal,known);
+    sol=fourierFenetres(signal,known,false);
     X=spectreFenetres(sol);
     pieces=arrayfun(@(term) latexFenetre(struct('terms',term)),sol.terms,'UniformOutput',false);
     rows=demarcheFormes(sol.terms,pieces,'X');

@@ -391,10 +391,11 @@ function r=polynomialZeros(P,z)
 degree=polynomialDegree(P,z);
 assert(isnumeric(degree) && isfinite(degree) || isa(degree,'sym') && ...
     isempty(symvar(degree)) && isfinite(double(degree)),'Degré non fixé.');
-% Factoriser avant roots pour conserver les multiplicités exactes.
+% Conserver les racines algébriques et leurs multiplicités.
 if ~has(P,z), r=sym([]); return; end
 p=unique(solve(P==0,z,'MaxDegree',4));
 if isempty(p), error('Racines indisponibles.'); end
+if numel(p)==double(degree), r=p(:); return; end
 r=sym([]);
 for k=1:numel(p)
     order=0; d=P;
@@ -403,7 +404,11 @@ for k=1:numel(p)
     end
     r=[r;repmat(p(k),order,1)]; %#ok<AGROW>
 end
-if numel(r)~=double(degree), r=sym(roots(sym2poly(P))); end
+if numel(r)~=double(degree)
+    r=root(P,z);
+    assert(numel(r)==double(degree),'Racines algébriques incomplètes.');
+    r=r(:);
+end
 end
 
 function label=rootLabel(values)

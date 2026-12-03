@@ -1,5 +1,7 @@
-function tracerZ(ax,carte,S,k,grandeur)
-B=S.branches(k); cla(ax,'reset'); cla(carte,'reset');
+function tracerZ(ax,carte,S,k,grandeur,updateMap)
+if nargin<6, updateMap=true; end
+B=S.branches(k); cla(ax,'reset');
+if updateMap, cla(carte,'reset'); end
 sequenceName='x[n]';
 if isfield(S,'sequenceName'), sequenceName=S.sequenceName; end
 try
@@ -15,6 +17,7 @@ try
 catch
     title(ax,'Indiquer les paramètres numériques avec trace=nom=valeur.');
 end
+if ~updateMap, return; end
 if ~isfield(S,'maps')
     title(carte,'La RdC de Y(z) est indiquée dans Démarche.');
     return

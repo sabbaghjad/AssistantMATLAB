@@ -1,23 +1,45 @@
 function [text,rounded]=latexCalcul(expression)
 % Formater une expression symbolique sans modifier sa valeur de calcul.
 if ~isa(expression,'sym'), expression=sym(expression); end
+% Une fraction exacte a le même rendu dans toutes les hypothèses.
+persistent rationalText
+cacheKey='';
+if isscalar(expression) && ismember(symType(expression),{'integer','rational'})
+    cacheKey=char(expression);
+    if isempty(rationalText), rationalText=containers.Map('KeyType','char','ValueType','any'); end
+    if isKey(rationalText,cacheKey)
+        cached=rationalText(cacheKey);
+        text=cached{1}; rounded=cached{2};
+        return
+    end
+end
 markers={};
 decimals={};
 names=arrayfun(@char,symvar(expression),'UniformOutput',false);
-shown=expression;
-for k=1:numel(expression)
-    shown(k)=render(expression(k));
+if isscalar(expression)
+    shown=render(expression);
+else
+    shown=expression;
+    for k=1:numel(expression)
+        shown(k)=render(expression(k));
+    end
 end
 text=latex(shown);
 for k=numel(markers):-1:1
     text=strrep(text,markers{k},decimals{k});
 end
 rounded=~isempty(markers);
+if ~isempty(cacheKey)
+    if rationalText.Count>=256, remove(rationalText,keys(rationalText)); end
+    rationalText(cacheKey)={text,rounded};
+end
 
     function out=render(value)
         out=value;
+        type=symType(value);
+        if ismember(type,{'integer','variable','constant'}), return; end
         if isempty(symvar(value))
-            if isSymType(value,'exp') || strcmp(symType(value),'constant'), return; end
+            if isSymType(value,'exp'), return; end
             if ~contientConstanteNommee(value)
                 try
                     numeric=double(value);

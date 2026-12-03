@@ -7,6 +7,12 @@ nom=fieldnames(A);
 same=cellfun(@(key) isequaln(A.(key),B.(key)),nom);
 writetable(table(nom,same,'VariableNames',{'Cas','Identique'}),destination);
 disp(table(nom,same))
+for index=find(~same).'
+    key=nom{index};
+    parts={'réponse','interprétation','démarche','données graphiques'};
+    diff=~cellfun(@isequaln,A.(key),B.(key));
+    fprintf('%s : %s\n',key,strjoin(parts(diff),', '));
+end
 assert(all(same), 'Une capture diffère de la référence.');
 end
 
@@ -20,8 +26,10 @@ figureCleanup=onCleanup(@() delete(fig));
 mode=findall(fig,'Type','uidropdown','Value','Fourier');
 op=findall(fig,'Type','uidropdown','Value','Directe');
 input=findall(fig,'Tag','equationSignal');
-solve=findall(fig,'Text','RESOUDRE');
-draw=findall(fig,'Type','uicheckbox','Text','Tracer un graphique quand c''est possible');
+solve=findall(fig,'Tag','resoudre');
+if isempty(solve), solve=findall(fig,'Text','RESOUDRE'); end
+draw=findall(fig,'Tag','tracerGraphiques');
+if isempty(draw), draw=findall(fig,'Type','uicheckbox','Text','Tracer un graphique quand c''est possible'); end
 cases={
     'fenetres','Fourier','Directe','-rect(t+3.5,3)+trian(t-1,4)',true
     'fenetres_trace','Fourier','Directe','T*trian(t,2*T)',true
@@ -43,8 +51,11 @@ for k=1:size(cases,1)
     rows=findall(findall(fig,'Type','uitab','Title','Démarche'),'Type','uilabel');
     [~,order]=sort(arrayfun(@(label) label.Layout.Row,rows));
     assert(~any(contains(string({rows.Text}),'Resolution impossible')),key);
-    rows=arrayfun(@(label) {label.Text,label.FontSize,label.Interpreter,label.FontColor,label.WordWrap},rows(order),'UniformOutput',false);
-    answer=findall(findall(fig,'Type','uitab','Title','Réponse'),'Type','uilabel');
+    rows=arrayfun(@(label) {label.Text,label.Interpreter},rows(order),'UniformOutput',false);
+    answer=findall(fig,'Tag','resultatMathematique');
+    if isempty(answer)
+        answer=findall(findall(fig,'Type','uitab','Title','Réponse'),'Type','uilabel');
+    end
     charts=findall(fig,'Type','axes');
     plotted=cell(0,5);
     for ax=charts.'
@@ -55,6 +66,6 @@ for k=1:size(cases,1)
         keyAxis=[tab.Title '_' num2str(ax.Layout.Row) '_' num2str(ax.Layout.Column)];
         plotted(end+1,:)={keyAxis,ax.Title.String,ax.XLabel.String,ax.YLabel.String,values}; %#ok<AGROW>
     end
-    result.(key)={answer.Text,answer.FontSize,rows,sortrows(plotted,1)};
+    result.(key)={answer.Text,answer.Interpreter,rows,sortrows(plotted,1)};
 end
 end

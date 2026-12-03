@@ -145,7 +145,7 @@ menus=findall(fig,'Type','uidropdown');
 op=menus(arrayfun(@(m)any(strcmp(m.Items,'Réponse à une entrée')),menus));
 assert(isscalar(op),'Le menu Laplace doit offrir les transformées et les réponses de systèmes.');
 input=findall(fig,'Tag','equationSignal');
-button=findall(fig,'Text','RESOUDRE');
+button=findall(fig,'Tag','resoudre');
 tabs=findall(fig,'Type','uitabgroup');
 for item={'Directe','Inverse'}
     op.Value=item{1};
@@ -177,7 +177,7 @@ for item={'Directe','Inverse'}
         assert(isscalar(markers) && numel(markers.XData)==10);
         assert(all(abs(markers.YData)>0));
     else
-        answerLabels=findall(tabs.SelectedTab,'Type','uilabel');
+        answerLabels=findall(tabs.SelectedTab,'Tag','resultatMathematique');
         answerLines=string(answerLabels.Text);
         assert(startsWith(answerLines(1),'$x(t)=') && ~any(startsWith(answerLines,'$X(s)=')));
         branch=findall(fig,'Tag','laplaceRocBranch');

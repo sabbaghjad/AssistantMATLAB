@@ -1,20 +1,36 @@
 function editeurSignal(parent,initial,commit,resolve)
 % Le champ d'expression et l'aperçu décrivent le même signal.
-fig=uifigure('Name','Dessiner le signal','Position',[160 120 900 610]);
-g=uigridlayout(fig,[6 4]); g.RowHeight={34,32,'1x',35,35,35}; g.ColumnWidth={'1x','1x','1x','1x'};
-shape=uidropdown(g,'Items',{'Rectangle','Triangle','Échelon','Dirac','Pente'});
+palette=paletteAssistant;
+screen=get(groot,'ScreenSize');
+width=min(900,screen(3)-44);
+height=min(610,screen(4)-80);
+fig=uifigure('Name','Dessiner le signal','Color',palette.paper,'Position', ...
+    [screen(1)+round((screen(3)-width)/2) screen(2)+round((screen(4)-height)/2) width height]);
+g=uigridlayout(fig,[7 4],'BackgroundColor',palette.paper, ...
+    'Padding',[16 14 16 14],'RowSpacing',7, ...
+    'RowHeight',{30,18,32,'1x',36,34,30},'ColumnWidth',{'1x','1x','1x','1x'});
+heading=uilabel(g,'Text','Composer un signal','FontName',palette.font, ...
+    'FontSize',19,'FontWeight','bold','FontColor',palette.ink);
+heading.Layout.Column=[1 4];
+label('Forme');
+label('Début ou position (s)');
+endLabel=label('Fin (s)');
+ampLabel=label('Amplitude');
+shape=uidropdown(g,'Items',{'Rectangle','Triangle','Échelon','Dirac','Pente'}, ...
+    'BackgroundColor',palette.soft,'FontName',palette.font);
 first=uieditfield(g,'numeric','Value',-5,'Tooltip','Début ou position (s)');
 last=uieditfield(g,'numeric','Value',-2,'Tooltip','Fin (s)');
 amplitude=uieditfield(g,'numeric','Value',-1,'Tooltip','Amplitude, poids ou valeur finale');
-uilabel(g,'Text','Forme'); uilabel(g,'Text','Début ou position (s)');
-endLabel=uilabel(g,'Text','Fin (s)'); ampLabel=uilabel(g,'Text','Amplitude');
-ax=uiaxes(g); ax.Layout.Row=3; ax.Layout.Column=[1 4];
-entry=uieditfield(g,'text','Tag','expressionDessinee','Value',initial,'ValueChangedFcn',@preview);
-entry.Layout.Row=4; entry.Layout.Column=[1 4];
-uibutton(g,'Text','Ajouter la forme','ButtonPushedFcn',@append);
-uibutton(g,'Text','Transformer le signal','ButtonPushedFcn',@transform);
-uibutton(g,'Text','Effacer le dessin','ButtonPushedFcn',@clearSignal);
-uibutton(g,'Text','Résoudre','ButtonPushedFcn',@apply);
+ax=uiaxes(g); ax.Layout.Row=4; ax.Layout.Column=[1 4];
+styleAxes(ax);
+entry=uieditfield(g,'text','Tag','expressionDessinee','Value',initial, ...
+    'FontName',palette.mono,'BackgroundColor',palette.soft,'ValueChangedFcn',@preview);
+entry.Layout.Row=5; entry.Layout.Column=[1 4];
+uibutton(g,'Text','Ajouter la forme','BackgroundColor',palette.soft,'ButtonPushedFcn',@append);
+uibutton(g,'Text','Transformer le signal','BackgroundColor',palette.soft,'ButtonPushedFcn',@transform);
+uibutton(g,'Text','Effacer le dessin','BackgroundColor',palette.soft,'ButtonPushedFcn',@clearSignal);
+uibutton(g,'Text','Résoudre','BackgroundColor',palette.accent,'FontColor',[1 1 1], ...
+    'FontWeight','bold','ButtonPushedFcn',@apply);
 periodLabel=uilabel(g,'Text','Période (s) · 0 pour un motif isolé');
 periodLabel.Layout.Column=[1 2];
 periodField=uieditfield(g,'numeric','Tag','periodeMotif','Limits',[0 Inf],'Value',0,'ValueChangedFcn',@repeatMotif);
@@ -23,6 +39,11 @@ suffix=regexp(initial,';\s*T\s*=\s*([^;]+)','tokens','once');
 if ~isempty(suffix), periodField.Value=str2double(suffix{1}); end
 shape.ValueChangedFcn=@labels;
 preview([],[]);
+
+    function h=label(caption)
+        h=uilabel(g,'Text',caption,'FontName',palette.font, ...
+            'FontWeight','bold','FontColor',palette.ink);
+    end
 
     function labels(~,~)
         bounded=ismember(shape.Value,{'Rectangle','Triangle','Pente'});
@@ -84,7 +105,9 @@ preview([],[]);
                 [~,~,data]=fourierPeriodisation(entry.Value);
                 data.impulses=[];
             end
-            plot(ax,data.time(1,:),data.time(2,:));
+            plot(ax,data.time(1,:),data.time(2,:),'Color',palette.accent,'LineWidth',1.3);
+            styleAxes(ax);
+            xlabel(ax,'t (s)'); ylabel(ax,'Amplitude'); grid(ax,'on');
             if ~isempty(data.impulses)
                 hold(ax,'on');
                 stem(ax,data.impulses(:,1),data.impulses(:,2),'filled');

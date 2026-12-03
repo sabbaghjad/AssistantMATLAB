@@ -2,7 +2,8 @@ function tracerLaplace(timeAxes,mapAxes,S,index,component,updateMap)
 if nargin<6, updateMap=true; end
 B=S.branches(index);
 cla(timeAxes,'reset');
-if updateMap, cla(mapAxes,'reset'); end
+styleAxes(timeAxes);
+if updateMap, cla(mapAxes,'reset'); styleAxes(mapAxes); end
 tracerSignal(timeAxes,B.expression,S.range,S.timeName,component);
 if ~updateMap, return; end
 R=S.roots;

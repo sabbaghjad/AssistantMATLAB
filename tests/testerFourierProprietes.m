@@ -2,7 +2,7 @@ function testerFourierProprietes
 % Faire passer chaque expression par le champ de saisie et vérifier le spectre.
 fig=AssistantMATLAB; cleanup=onCleanup(@() delete(fig));
 box=findall(fig,'Type','uieditfield','Tag','equationSignal');
-button=findall(fig,'Text','RESOUDRE');
+button=findall(fig,'Tag','resoudre');
 syms omega real
 w=[-2.1 -.3 0 1.2 4.7];
 for variant=[false true]
@@ -49,7 +49,7 @@ for variant=[false true]
 end
 [~,X,~,~,~,spectrumLatex]=fourierProprietes('diff(x(t),t,2); X(omega)=0',{});
 assert(isequal(X,sym(0)) && strcmp(spectrumLatex,'0'));
-toggle=findall(fig,'Text','Replier la saisie');
+toggle=findall(fig,'Tag','toggleSaisie');
 tabs=findall(fig,'Type','uitabgroup');
 resultPanel=tabs.Parent.Parent;
 assert(resultPanel.Layout.Column==2);

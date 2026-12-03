@@ -95,7 +95,7 @@ mode=menus(arrayfun(@(m) any(strcmp(m.Items,'Laplace')),menus));
 mode.Value='Laplace'; mode.ValueChangedFcn(mode,[]);
 op=menus(arrayfun(@(m) any(strcmp(m.Items,entree)),menus));
 input=findall(fig,'Tag','equationSignal');
-button=findall(fig,'Text','RESOUDRE');
+button=findall(fig,'Tag','resoudre');
 tabs=findall(fig,'Type','uitabgroup');
 frequencyInput='H(s)=1/(s+2); X(s)=1/s; support=causal; rocMinX=0';
 for example={entree,timeInput,'anticausale'; echelon,stepInput,'bilat'; ...
@@ -103,7 +103,7 @@ for example={entree,timeInput,'anticausale'; echelon,stepInput,'bilat'; ...
     op.Value=example{1}; op.ValueChangedFcn(op,[]);
     input.Value=example{2}; button.ButtonPushedFcn(button,[]);
     assert(strcmp(tabs.SelectedTab.Title,'Réponse'));
-    label=findall(tabs.SelectedTab,'Type','uilabel');
+    label=findall(tabs.SelectedTab,'Tag','resultatMathematique');
     answer=string(label.Text);
     assert(startsWith(answer(1),'$y(t)='));
     assert(any(contains(answer,['Sortie\ ' example{3}])));

@@ -13,7 +13,7 @@ fig=AssistantMATLAB; cleanup=onCleanup(@() delete(fig));
 mode=findall(fig,'Type','uidropdown','Value','Fourier');
 op=findall(fig,'Type','uidropdown','Value','Directe');
 box=findall(fig,'Type','uieditfield','Visible','on');
-run=findall(fig,'Text','RESOUDRE');
+run=findall(fig,'Tag','resoudre');
 for input={'h(t)@x(t)','rect(t,2)@trian(t-1,4)','x(t)@x(t); X(w)=3/(2+1i*w)'}
     box.Value=input{1}; run.ButtonPushedFcn(run,[]);
     labels=string({findall(fig,'Type','uilabel').Text});
@@ -44,7 +44,7 @@ formatTests={'Fourier','Directe','sqrt(2)*exp(-t)*u(t)',{'1{,}4142'}, {'\sqrt{2}
     'Laplace','Directe','0.5*exp(-sqrt(2)*t)*u(t)',{'1{,}4142'}, {'\sqrt{2}'}; ...
     'Laplace','Inverse','1/(s+sqrt(2)); support=causal',{'1{,}4142'}, {'\sqrt{2}'}; ...
     'Laplace','Directe','exp(1)*exp(-t)*u(t)',{'\mathrm{e}'}, {'2{,}7183'}};
-answer=findall(findall(fig,'Type','uitab','Title','Réponse'),'Type','uilabel');
+answer=findall(fig,'Tag','resultatMathematique');
 for i=1:size(formatTests,1)
     mode.Value=formatTests{i,1}; mode.ValueChangedFcn(mode,[]);
     op.Value=formatTests{i,2}; op.ValueChangedFcn(op,[]);

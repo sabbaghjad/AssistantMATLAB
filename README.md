@@ -13,3 +13,5 @@ Le projet est testé sous MATLAB R2026a avec Symbolic Math Toolbox et Signal Pro
 Le [contexte du projet](CONTEXTE_PROJET.md) décrit l’architecture, les tests, le banc de performance et les gains mesurés. Le [journal des changements](CHANGELOG.md) retrace les versions.
 
 Les PDF, les corrigés et les notes de travail liées au cours sont conservés en local. Le code du dépôt suffit pour lancer l’application.
+
+La [documentation de la refonte](REFONTE_UI.md) explique l’interface, le banc de comparaison et la validation hors ligne.

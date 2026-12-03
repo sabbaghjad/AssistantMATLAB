@@ -4,7 +4,7 @@ op=findall(fig,'Type','uidropdown','Value','Directe');
 op.Value='Énergie'; op.ValueChangedFcn(op,[]);
 method=findall(fig,'Type','uidropdown','Tag','zInterpretation');
 method.Value='densite';
-box=findall(fig,'Tag','equationSignal'); run=findall(fig,'Text','RESOUDRE');
+box=findall(fig,'Tag','equationSignal'); run=findall(fig,'Tag','resoudre');
 assert(strcmp(box.Value,'A*exp(-a*t)*(u(t)-u(t-1))'));
 answerTab=findall(fig,'Type','uitab','Title','Réponse');
 prefix='P_D(\omega)=X(\omega)X(-\omega)=';
@@ -16,7 +16,7 @@ for q={'A*(u(t)-u(t-1))','A*exp(-a*t)*(u(t)-u(t-1))','3*[u(t+1)-u(t-2)]','3*exp(
     box.Value=q{1}; run.ButtonPushedFcn(run,[]);
     assert(~isempty(findall(fig,'Text','Étape 3 · Densité spectrale d’énergie')),q{1});
     if isKey(expectedAnswer,q{1})
-        answer=findall(answerTab,'Type','uilabel');
+        answer=findall(answerTab,'Tag','resultatMathematique');
         assert(strcmp(answer.Interpreter,'latex') && strcmp(answer.Text,['$' expectedAnswer(q{1}) '$']),q{1});
     end
     [~,curve]=densiteSpectrale(q{1},{'A=3','a=2'});

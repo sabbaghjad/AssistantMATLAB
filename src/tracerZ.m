@@ -1,7 +1,8 @@
 function tracerZ(ax,carte,S,k,grandeur,updateMap)
 if nargin<6, updateMap=true; end
 B=S.branches(k); cla(ax,'reset');
-if updateMap, cla(carte,'reset'); end
+styleAxes(ax);
+if updateMap, cla(carte,'reset'); styleAxes(carte); end
 sequenceName='x[n]';
 if isfield(S,'sequenceName'), sequenceName=S.sequenceName; end
 try

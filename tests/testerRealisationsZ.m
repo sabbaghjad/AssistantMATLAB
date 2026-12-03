@@ -13,7 +13,7 @@ op=findall(fig,'Type','uidropdown','Value','Directe');
 mode.Value='Z'; mode.ValueChangedFcn(mode,[]);
 op.Value='Réalisation de filtre'; op.ValueChangedFcn(op,[]);
 entry=findall(fig,'Tag','equationSignal');
-run=findall(fig,'Text','RESOUDRE');
+run=findall(fig,'Tag','resoudre');
 for k=1:numel(inputs)
     entry.Value=['H(z)=' inputs{k}];
     for j=1:numel(names)

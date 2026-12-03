@@ -6,6 +6,8 @@ AssistantMATLAB est une application pédagogique en français pour le cours ELE-
 
 La version stable comprend les trois phases d’optimisation et la réutilisation du LaTeX en Fourier directe. La campagne de performance est clôturée. Les futurs développements sont réalisés sur le poste de bureau, puis récupérés depuis GitHub sur le portable. Voir [AGENTS.md](AGENTS.md) et [CHANGELOG.md](CHANGELOG.md).
 
+La [documentation de la refonte UI/UX](REFONTE_UI.md) décrit le panneau adaptatif, les styles partagés et le protocole de validation réseau coupé. La refonte est isolée sur sa branche en attendant l’examen des captures.
+
 ## Parcours et architecture
 
 | Entrée ou ensemble | Rôle |

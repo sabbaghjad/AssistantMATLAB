@@ -22,8 +22,8 @@ exportProfile('ouverture');
 mode=findall(fig,'Type','uidropdown','Value','Fourier');
 op=findall(fig,'Type','uidropdown','Value','Directe');
 input=findall(fig,'Tag','equationSignal');
-button=findall(fig,'Text','RESOUDRE');
-draw=findall(fig,'Type','uicheckbox','Text','Tracer un graphique quand c''est possible');
+button=findall(fig,'Tag','resoudre');
+draw=findall(fig,'Tag','tracerGraphiques');
 cases={
     'fourier_fenetres','Fourier','Directe','-rect(t+3.5,3)+trian(t-1,4)',true
     'fourier_inverse','Fourier','Inverse','0.5/(sqrt(2)+1i*w)+3/(2+1i*w)^2',true

@@ -4,7 +4,7 @@ fig=AssistantMATLAB;
 cleanup=onCleanup(@() delete(fig));
 op=findall(fig,'Type','uidropdown','Value','Directe');
 answerTab=findall(fig,'Type','uitab','Title','Réponse');
-run=findall(fig,'Text','RESOUDRE');
+run=findall(fig,'Tag','resoudre');
 box=findall(fig,'Tag','equationSignal');
 op.Value='Énergie'; op.ValueChangedFcn(op,[]);
 method=findall(fig,'Type','uidropdown','Tag','zInterpretation');
@@ -193,7 +193,7 @@ end
 
 function verifierReponse(fig,answerTab,fragments,input)
 assert(isempty(findall(fig,'Text','Resolution impossible avec les donnees actuelles')),input);
-answer=findall(answerTab,'Type','uilabel');
+answer=findall(answerTab,'Tag','resultatMathematique');
 for fragment=fragments
     assert(any(contains(string(answer.Text),fragment{1})),input);
 end

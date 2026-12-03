@@ -1,5 +1,11 @@
 # Historique d’AssistantMATLAB
 
+## Refonte UI/UX en validation
+
+- Nouvelle identité AssistantMATLAB, panneau de configuration adaptatif et commandes de repli et de copie compactes.
+- Aide-mémoire repliable, lecture des démarches et graphes harmonisés, messages d’accueil et d’état.
+- Sélecteurs de tests par identifiant et comparaison du contenu mathématique entre les versions. Voir [REFONTE_UI.md](REFONTE_UI.md).
+
 ## Version stable — clôture de l’optimisation
 
 - Intégration du LaTeX du spectre de Fourier directe dans la réponse à partir du rendu déjà produit pendant la démarche, avec le formatage habituel pour les formes qui diffèrent.

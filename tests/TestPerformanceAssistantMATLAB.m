@@ -37,7 +37,7 @@ classdef TestPerformanceAssistantMATLAB < matlab.unittest.TestCase
             mode=findall(fig,'Type','uidropdown','Value','Fourier');
             op=findall(fig,'Type','uidropdown','Value','Directe');
             input=findall(fig,'Tag','equationSignal');
-            button=findall(fig,'Text','RESOUDRE');
+            button=findall(fig,'Tag','resoudre');
             component=findall(fig,'Type','uidropdown','Value','Partie réelle');
             cases={'Laplace','3*s/(s^2-s-2)','Pôles-zéros et RdC','Signal temporel'; ...
                 'Z','1/((1-q/2)*(1-2*q))','Pôles-zéros et ROC','Signal discret'};

@@ -2,12 +2,12 @@ function testerFourier
 % Vérification de l'entrée utilisateur jusqu'aux cinq courbes affichées.
 fig=AssistantMATLAB; cleanup=onCleanup(@() delete(fig));
 eq=findall(fig,'Type','uieditfield','Tag','equationSignal');
-button=findall(fig,'Text','RESOUDRE');
+button=findall(fig,'Tag','resoudre');
 assert(isscalar(eq) && isscalar(button));
 assert(strcmp(eq.Value,'-rect(t+3.5,3)+trian(t-1,4)'));
 operation=findall(fig,'Type','uidropdown','Value','Directe');
 assert(isscalar(operation));
-answer=findall(findall(fig,'Type','uitab','Title','Réponse'),'Type','uilabel');
+answer=findall(fig,'Tag','resultatMathematique');
 operation.Value='Énergie'; operation.ValueChangedFcn(operation,[]);
 method=findall(fig,'Type','uidropdown','Tag','zInterpretation');
 assert(isscalar(method) && any(strcmp(method.Items,'Parseval')));

@@ -1,64 +1,71 @@
 function figureUI = Version2
-% ASSISTANTTRANSFORMEES - Prototype 0.3 (ELE-265)
-% Entrer une equation, ajouter UNIQUEMENT les infos donnees dans l'enonce,
-% puis afficher une demarche utilisant les paires des tables du cours.
-%
-% Lancement : AssistantMATLAB
-% Prerequis : Symbolic Math Toolbox; Signal Processing Toolbox (residuez).
-% Pas d'IA, pas d'Internet, pas d'integrales pour les demarches.
-%
-% PERIMETRE : exponentielles et sinusoides simples en direct;
-% fractions rationnelles a poles simples en inverse (Z/Laplace).
-% Attention : les transformees de Laplace et Z sont BILATERALES ici.
+% Interface native et hors ligne pour les transformées d’ELE-265.
 
-    figureUI = uifigure('Name','MATLAB', ...
-        'Position',[75 65 1370 820], 'Color',[0.96 0.97 0.99]);
-    main = uigridlayout(figureUI,[2 2]);
-    main.ColumnWidth = {365,'1x'};
-    main.RowHeight = {58,'1x'};
-    main.Padding = [14 14 14 14];
-    main.ColumnSpacing = 12;
-    titleLabel = uilabel(main,'Text','MATLAB', ...
-        'FontWeight','bold','FontSize',21,'FontColor',[0.12 0.22 0.42]);
-    titleLabel.Layout.Row=1;
-    titleLabel.Layout.Column=2;
-    toggle=uibutton(main,'Text','Replier la saisie','ButtonPushedFcn',@toggleInput);
-    toggle.Layout.Row=1; toggle.Layout.Column=1;
+    palette=paletteAssistant;
+    screen=get(groot,'ScreenSize');
+    width=min(1360,max(640,screen(3)-64));
+    height=min(840,max(480,screen(4)-104));
+    figureUI=uifigure('Name','AssistantMATLAB','Position', ...
+        [screen(1)+round((screen(3)-width)/2) screen(2)+round((screen(4)-height)/2) width height], ...
+        'Color',palette.canvas,'AutoResizeChildren','off');
+    main=uigridlayout(figureUI,[2 2],'BackgroundColor',palette.canvas, ...
+        'ColumnWidth',{300,'1x'},'RowHeight',{62,'1x'}, ...
+        'Padding',[14 14 14 14],'ColumnSpacing',12,'RowSpacing',12);
 
-    inputPanel = uipanel(main,'Title','1. Ce que l''enonce te donne', ...
-        'BackgroundColor','white');
-    inputPanel.Layout.Row=2;
-    inputPanel.Layout.Column=1;
-    resultPanel = uipanel(main,'Title','2. Demarche et resultat', ...
-        'BackgroundColor','white');
-    resultPanel.Layout.Row=2;
-    resultPanel.Layout.Column=2;
+    header=uigridlayout(main,[1 3],'ColumnWidth',{'1x',210,140}, ...
+        'Padding',[18 9 12 9],'BackgroundColor',palette.header);
+    header.Layout.Row=1; header.Layout.Column=[1 2];
+    brand=uigridlayout(header,[2 1],'RowHeight',{26,18},'RowSpacing',0, ...
+        'Padding',[0 0 0 0],'BackgroundColor',palette.header);
+    brand.Layout.Column=1;
+    uilabel(brand,'Text','AssistantMATLAB','FontName',palette.font, ...
+        'FontSize',22,'FontWeight','bold','FontColor',[1 1 1]);
+    uilabel(brand,'Text','Signaux et systèmes · ELE-265','FontName',palette.font, ...
+        'FontSize',12,'FontColor',palette.headerMuted);
+    context=uilabel(header,'HorizontalAlignment','right','FontName',palette.font, ...
+        'FontSize',12,'FontColor',palette.headerMuted);
+    context.Layout.Column=2;
+    actions=uigridlayout(header,[3 1],'RowHeight',{'1x',30,'1x'}, ...
+        'Padding',[0 0 0 0],'RowSpacing',0,'BackgroundColor',palette.header);
+    actions.Layout.Row=1; actions.Layout.Column=3;
+    toggle=uibutton(actions,'Text','Replier la saisie','Tag','toggleSaisie', ...
+        'Tooltip','Agrandir l’espace des résultats','ButtonPushedFcn',@toggleInput);
+    toggle.Layout.Row=2; toggle.Layout.Column=1;
 
-    left = uigridlayout(inputPanel,[13 1]);
-    left.RowHeight={24,36,24,36,0,24,40,36,37,0,42,32,'1x'};
-    left.Padding=[15 15 15 15];
+    inputPanel=uipanel(main,'BorderType','none','BackgroundColor',palette.paper);
+    inputPanel.Layout.Row=2; inputPanel.Layout.Column=1;
+    resultPanel=uipanel(main,'BorderType','none','BackgroundColor',palette.paper);
+    resultPanel.Layout.Row=2; resultPanel.Layout.Column=2;
+    config=uigridlayout(inputPanel,[2 1],'RowHeight',{28,'1x'},'RowSpacing',2, ...
+        'Padding',[14 12 14 10],'BackgroundColor',palette.paper);
+    uilabel(config,'Text','Configuration','FontName',palette.font,'FontSize',18, ...
+        'FontWeight','bold','FontColor',palette.ink);
+    left=uigridlayout(config,[14 1],'BackgroundColor',palette.paper);
+    left.RowHeight={18,32,18,32,0,20,43,32,29,0,41,26,27,'1x'};
+    left.Padding=[0 2 0 1];
     left.Scrollable='on';
-    left.RowSpacing=6;
-    uilabel(left,'Text','Notion','FontWeight','bold');
+    left.RowSpacing=5;
+    fieldLabel(left,'Notion');
     modeBox = uidropdown(left,'Items',{'Fourier','Laplace','Z'}, ...
         'Value','Fourier','ValueChangedFcn',@updateHints);
-    uilabel(left,'Text','Opération','FontWeight','bold');
+    fieldLabel(left,'Opération');
     operationBox = uidropdown(left,'Items',{'Directe','Inverse'}, ...
         'Value','Directe','ValueChangedFcn',@updateHints);
     interpretationGrid=uigridlayout(left,[1 2],'ColumnWidth',{'fit','1x'}, ...
         'Padding',[0 0 0 0],'Visible','off');
-    interpretationLabel=uilabel(interpretationGrid,'Text','Type de suite','FontWeight','bold');
+    interpretationLabel=uilabel(interpretationGrid,'Text','Suite','FontWeight','bold');
     interpretationBox=uidropdown(interpretationGrid,'Tag','zInterpretation', ...
         'Items',{'Réponse impulsionnelle','Réponse à l’échelon','Suite quelconque'}, ...
         'ItemsData',{'impulsion','echelon','suite'},'Value','impulsion', ...
         'ValueChangedFcn',@updateStepHint);
-    uilabel(left,'Text','Équation du problème','FontWeight','bold');
-    equationBox = uieditfield(left,'text','Tag','equationSignal');
+    fieldLabel(left,'Expression mathématique');
+    equationBox = uieditfield(left,'text','Tag','equationSignal','FontName',palette.mono,'FontSize',14, ...
+        'BackgroundColor',palette.soft,'FontColor',palette.ink);
     lastDrawn='';
     taskKey={};
     suggestion='';
     sketch=uibutton(left,'Text','Dessiner une fenêtre','ButtonPushedFcn',@drawWindow);
-    drawBox=uicheckbox(left,'Text','Tracer un graphique quand c''est possible', ...
+    drawBox=uicheckbox(left,'Text','Afficher les graphiques','Tag','tracerGraphiques', ...
         'Value',true);
     formGrid=uigridlayout(left,[2 2],'Visible','off');
     formGrid.Padding=[0 0 0 0];
@@ -67,46 +74,72 @@ function figureUI = Version2
     for formIndex=1:numel(formNames)
         formBoxes(formIndex)=uicheckbox(formGrid,'Text',formNames{formIndex},'Value',formIndex>1);
     end
-    uibutton(left,'push','Text','RESOUDRE', ...
-        'FontSize',16,'FontWeight','bold','ButtonPushedFcn',@solve);
+    solveButton=uibutton(left,'push','Text','Résoudre','Tag','resoudre', ...
+        'FontName',palette.font,'FontSize',15,'FontWeight','bold', ...
+        'BackgroundColor',palette.accent,'FontColor',[1 1 1],'ButtonPushedFcn',@solve);
+    toggle.FontName=palette.font;
+    toggle.BackgroundColor=palette.headerButton;
+    toggle.FontColor=[1 1 1];
     foot=uilabel(left,'Text','Ex. ; T=11; nb=3; n=-1,0,1', ...
         'FontSize',11,'FontColor',[0.38 0.44 0.53]);
     foot.WordWrap='on';
-    syntaxPanel=uipanel(left,'Title','Aide-mémoire de saisie');
-    syntaxGrid=uigridlayout(syntaxPanel,[1 1]);
-    syntaxGrid.Padding=[5 5 5 5];
-    syntaxHelp=uitextarea(syntaxGrid,'Editable','off','FontName','Consolas','FontSize',12);
+    helpButton=uibutton(left,'Text','▾  Aide-mémoire de saisie','Tag','toggleAide', ...
+        'HorizontalAlignment','left','ButtonPushedFcn',@toggleHelp);
+    syntaxHelp=uitextarea(left,'Tag','aideSaisie','Editable','off','FontName',palette.mono, ...
+        'FontSize',12,'BackgroundColor',palette.soft,'FontColor',palette.ink);
+    for control=[modeBox operationBox interpretationBox]
+        control.FontName=palette.font;
+        control.FontSize=13;
+        control.FontColor=palette.ink;
+        control.BackgroundColor=palette.soft;
+    end
+    helpButton.BackgroundColor=palette.soft;
+    sketch.BackgroundColor=palette.soft;
+    sketch.FontColor=palette.ink;
+    drawBox.FontName=palette.font;
+    foot.FontName=palette.font;
+    interpretationGrid.BackgroundColor=palette.paper;
+    formGrid.BackgroundColor=palette.paper;
 
-    results=uigridlayout(resultPanel,[1 1]);
-    results.Padding=[3 3 3 3];
+    results=uigridlayout(resultPanel,[1 1],'BackgroundColor',palette.paper);
+    results.Padding=[8 8 8 8];
     tabs=uitabgroup(results);
-    answerTab=uitab(tabs,'Title','Réponse');
-    answerGrid=uigridlayout(answerTab,[3 1]);
-    answerGrid.RowHeight={36,0,'fit'}; answerGrid.Scrollable='on';
-    answerGrid.Padding=[20 24 20 24];
-    copyButton=uibutton(answerGrid,'Text','Copier pour la saisie','Enable','off','ButtonPushedFcn',@copyAnswer);
+    answerTab=uitab(tabs,'Title','Réponse','BackgroundColor',palette.paper);
+    answerGrid=uigridlayout(answerTab,[3 2],'BackgroundColor',palette.paper);
+    answerGrid.RowHeight={34,0,'fit'}; answerGrid.ColumnWidth={'1x',90};
+    answerGrid.Scrollable='on'; answerGrid.Padding=[22 18 22 18];
+    resultStatus=uilabel(answerGrid,'Text','Résultat','FontName',palette.font, ...
+        'FontSize',16,'FontWeight','bold','FontColor',palette.ink);
+    resultStatus.Layout.Row=1; resultStatus.Layout.Column=1;
+    copyButton=uibutton(answerGrid,'Text','Copier','Tag','copierResultat','Enable','off', ...
+        'BackgroundColor',palette.soft,'FontColor',palette.ink, ...
+        'Tooltip','Copier une expression réutilisable','ButtonPushedFcn',@copyAnswer);
+    copyButton.Layout.Row=1; copyButton.Layout.Column=2;
     copyBranch=uidropdown(answerGrid,'Items',{'Équation'},'Visible','off', ...
         'Tooltip','Choisir la RdC de l’équation à copier');
+    copyBranch.Layout.Row=2; copyBranch.Layout.Column=[1 2];
     zReplies={};
     copyText='';
     solvedInput='';
-    answer=uilabel(answerGrid,'Text','Saisir un signal puis résoudre.','WordWrap','on','FontSize',24, ...
+    answer=uilabel(answerGrid,'Tag','resultatMathematique','Text','Saisir un signal puis résoudre.','WordWrap','on','FontSize',24, ...
         'HorizontalAlignment','left','VerticalAlignment','top');
-    textTab=uitab(tabs,'Title','Démarche');
-    graphTab=uitab(tabs,'Title','Signal temporel');
+    answer.Layout.Row=3; answer.Layout.Column=[1 2];
+    answer.FontColor=palette.ink; answer.FontName=palette.font;
+    textTab=uitab(tabs,'Title','Démarche','BackgroundColor',palette.paper);
+    graphTab=uitab(tabs,'Title','Signal temporel','BackgroundColor',palette.paper);
     rocTab=[];
     blocksTab=[];
-    textGrid=uigridlayout(textTab,[1 1]);
+    textGrid=uigridlayout(textTab,[1 1],'BackgroundColor',palette.paper);
     textGrid.RowHeight={'fit'};
     textGrid.ColumnWidth={'1x'};
     textGrid.Scrollable='on';
-    textGrid.Padding=[17 17 17 17];
-    textGrid.RowSpacing=8;
+    textGrid.Padding=[22 16 22 18];
+    textGrid.RowSpacing=5;
     stepLabels=gobjects(1,0);
     stepKinds={};
-    graphGrid=uigridlayout(graphTab,[2 1]);
+    graphGrid=uigridlayout(graphTab,[2 1],'BackgroundColor',palette.paper);
     graphGrid.RowHeight={0,'1x'};
-    zControls=uigridlayout(graphGrid,[1 2]);
+    zControls=uigridlayout(graphGrid,[1 2],'BackgroundColor',palette.paper);
     zControls.Padding=[0 0 0 0];
     branchBox=uidropdown(zControls,'Items',{'RdC'},'ValueChangedFcn',@refreshZ);
     componentBox=uidropdown(zControls,'Items',{'Partie réelle','Partie imaginaire','Module','Phase (rad)'},'ValueChangedFcn',@refreshZ);
@@ -116,6 +149,7 @@ function figureUI = Version2
     rocGrid=[];
     laplaceRocBox=[];
     rocAx=[];
+    styleAxes(graphAx);
     title(graphAx,'Graphique facultatif');
 
     spectraTab=[];
@@ -123,10 +157,14 @@ function figureUI = Version2
     axesSpec=gobjects(1,0);
     tabs.SelectionChangedFcn=@tabChanged;
     updateHints([],[]);
-    writeRows({{'title','Bienvenue'}, ...
-        {'text','1) Choisis Fourier, Laplace ou Z et directe ou inverse.'}, ...
-        {'text','2) Entre seulement l''equation. Séparer les données par un point-virgule.'}, ...
-        {'text','3) Clique sur RESOUDRE. Si une hypothese est indispensable, le programme l''indique.'}});
+    writeRows({{'title','Première résolution'}, ...
+        {'text','Choisissez une notion et une opération, puis saisissez une expression.'}, ...
+        {'text','Séparez les données de l’énoncé par un point-virgule. L’aide-mémoire donne les exemples adaptés à l’opération.'}});
+    answer.Text={'Prêt à résoudre'; 'Modifiez l’exemple dans le panneau de gauche, puis cliquez sur Résoudre.'};
+    answer.FontSize=19;
+    copyButton.Enable='off';
+    figureUI.SizeChangedFcn=@resizeWorkspace;
+    resizeWorkspace([],[]);
 
     % --------------------------------------------------------------
     % INTERFACE : AJOUT ET SUPPRESSION D'INFORMATIONS FACULTATIVES
@@ -146,10 +184,12 @@ function figureUI = Version2
         currentTask={modeBox.Value,operationBox.Value};
         if isequal(currentTask,taskKey), return; end
         taskKey=currentTask;
+        context.Text=strjoin(currentTask,' · ');
+        resultStatus.Text='Résultat'; resultStatus.FontColor=palette.ink;
         if ~isempty(blocksTab), delete(blocksTab); blocksTab=[]; end
         if isFourier && isempty(spectraTab)
-            spectraTab=uitab(tabs,'Title','Spectre de Fourier');
-            spectrumGrid=uigridlayout(spectraTab,[2 2]);
+            spectraTab=uitab(tabs,'Title','Spectre de Fourier','BackgroundColor',palette.paper);
+            spectrumGrid=uigridlayout(spectraTab,[2 2],'BackgroundColor',palette.paper);
         elseif ~isFourier && ~isempty(spectraTab)
             if isequal(tabs.SelectedTab,spectraTab), tabs.SelectedTab=answerTab; end
             delete(spectraTab);
@@ -158,11 +198,11 @@ function figureUI = Version2
             axesSpec=gobjects(1,0);
         end
         if ~isFourier && isempty(rocTab)
-            rocTab=uitab(tabs);
-            rocGrid=uigridlayout(rocTab,[2 1]);
+            rocTab=uitab(tabs,'BackgroundColor',palette.paper);
+            rocGrid=uigridlayout(rocTab,[2 1],'BackgroundColor',palette.paper);
             laplaceRocBox=uidropdown(rocGrid,'Tag','laplaceRocBranch','Items',{'RdC'}, ...
                 'Visible','off','ValueChangedFcn',@refreshZ);
-            rocAx=uiaxes(rocGrid);
+            rocAx=uiaxes(rocGrid); styleAxes(rocAx);
             title(rocAx,'Poles / region de convergence');
         elseif isFourier && ~isempty(rocTab)
             if isequal(tabs.SelectedTab,rocTab), tabs.SelectedTab=answerTab; end
@@ -185,7 +225,7 @@ function figureUI = Version2
             interpretationBox.ItemsData={'densite','parseval'};
             interpretationBox.Value='densite';
         elseif zTransform && ~ismember(interpretationBox.Value,{'impulsion','echelon','suite'})
-            interpretationLabel.Text='Type de suite';
+            interpretationLabel.Text='Suite';
             interpretationBox.ItemsData={};
             interpretationBox.Items={'Réponse impulsionnelle','Réponse à l’échelon','Suite quelconque'};
             interpretationBox.ItemsData={'impulsion','echelon','suite'};
@@ -244,14 +284,9 @@ function figureUI = Version2
             end
         end
         active=strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe');
-        inverseFourier=strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Inverse');
-        sketch.Visible=~inverseFourier && ~filterTask;
-        sketch.Enable=active;
-        if inverseFourier || filterTask
-            left.RowHeight{8}=0;
-        else
-            left.RowHeight{8}=36;
-        end
+        sketch.Visible=active;
+        left.RowHeight{8}=0;
+        if active, left.RowHeight{8}=32; end
         if active
             suggestion='-rect(t+3.5,3)+trian(t-1,4)';
         end
@@ -275,6 +310,7 @@ function figureUI = Version2
         else
             foot.Text='';
         end
+        resizeHint();
         syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value);
         lastDrawn='';
     end
@@ -282,20 +318,80 @@ function figureUI = Version2
     function updateStepHint(~,~)
         if ~strcmp(modeBox.Value,'Z'), return; end
         foot.Text='';
-        if ~strcmp(interpretationBox.Value,'echelon'), return; end
-        if strcmp(operationBox.Value,'Inverse')
+        if strcmp(interpretationBox.Value,'echelon') && strcmp(operationBox.Value,'Inverse')
             foot.Text='Donne H(z) ou une fraction seule. Si tu as déjà S(z), écris S(z)=…';
+        end
+        resizeHint();
+    end
+
+    function resizeHint
+        foot.Visible=~isempty(foot.Text);
+        if foot.Visible
+            left.RowHeight{12}=26;
+        else
+            left.RowHeight{12}=0;
         end
     end
 
     function toggleInput(~,~)
         if strcmp(inputPanel.Visible,'on')
             inputPanel.Visible='off'; resultPanel.Layout.Column=[1 2];
-            main.ColumnWidth={170,'1x'}; toggle.Text='Afficher la saisie';
+            toggle.Text='Afficher la saisie';
+            toggle.Tooltip='Rétablir le panneau de configuration';
         else
-            main.ColumnWidth={365,'1x'}; resultPanel.Layout.Column=2;
+            resultPanel.Layout.Column=2;
             inputPanel.Visible='on'; toggle.Text='Replier la saisie';
+            toggle.Tooltip='Agrandir l’espace des résultats';
         end
+        resizeWorkspace([],[]);
+    end
+
+    function resizeWorkspace(~,~)
+        available=figureUI.Position(3);
+        if inputPanel.Visible
+            main.ColumnWidth={min(340,max(248,round(available*0.27))),'1x'};
+        else
+            main.ColumnWidth={0,'1x'};
+        end
+        resizeHelp();
+        if available<900
+            main.Padding=[9 9 9 9];
+            context.Visible='off';
+            header.ColumnWidth={'1x',0,140};
+            answerGrid.Padding=[13 14 13 14];
+            textGrid.Padding=[13 14 13 14];
+        else
+            main.Padding=[14 14 14 14];
+            context.Visible='on';
+            header.ColumnWidth={'1x',210,140};
+            answerGrid.Padding=[22 18 22 18];
+            textGrid.Padding=[22 16 22 18];
+        end
+    end
+
+    function toggleHelp(~,~)
+        syntaxHelp.Visible=~syntaxHelp.Visible;
+        if syntaxHelp.Visible
+            helpButton.Text='▾  Aide-mémoire de saisie';
+        else
+            helpButton.Text='▸  Aide-mémoire de saisie';
+        end
+        resizeHelp();
+    end
+
+    function resizeHelp
+        if ~syntaxHelp.Visible
+            left.RowHeight{14}=0;
+        elseif figureUI.Position(4)<650
+            left.RowHeight{14}=112;
+        else
+            left.RowHeight{14}='1x';
+        end
+    end
+
+    function fieldLabel(parent,caption)
+        uilabel(parent,'Text',caption,'FontName',palette.font, ...
+            'FontSize',12,'FontWeight','bold','FontColor',palette.ink);
     end
 
     function drawWindow(~,~)
@@ -345,14 +441,14 @@ function figureUI = Version2
             switch kind
                 case 'title'
                     heights{ii}=37;
-                    style={'FontSize',16,'FontWeight','bold','FontColor',[0.14 0.23 0.42],'WordWrap','on'};
+                    style={'FontSize',16,'FontName',palette.font,'FontWeight','bold','FontColor',palette.accent,'WordWrap','on'};
                 case 'eq'
                     [heights{ii},fontSize]=equationSize(txt);
                     txt=['$' txt '$'];
-                    style={'Interpreter','latex','FontSize',fontSize,'FontColor',[0.10 0.16 0.29]};
+                    style={'Interpreter','latex','FontSize',fontSize,'FontColor',palette.ink,'BackgroundColor',palette.soft};
                 otherwise
-                    heights{ii}=max(60,24*ceil(strlength(txt)/55));
-                    style={'FontSize',13,'WordWrap','on','FontColor',[0.25 0.31 0.39]};
+                    heights{ii}='fit';
+                    style={'FontSize',13,'FontName',palette.font,'WordWrap','on','FontColor',palette.muted};
             end
             if ii<=numel(stepLabels) && strcmp(stepKinds{ii},kind)
                 label=stepLabels(ii);
@@ -373,6 +469,9 @@ function figureUI = Version2
         R{end+1}={kind,txt};
     end
     function solve(~,~)
+        resultStatus.Text='Calcul en cours…'; resultStatus.FontColor=palette.muted;
+        solveButton.Enable='off';
+        finish=onCleanup(@finishSolve);
         zPlot=[]; laplacePlot=[];
         if ~isempty(rocTab)
             rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
@@ -380,7 +479,7 @@ function figureUI = Version2
         end
         zReplies={}; copyBranch.Visible='off'; answerGrid.RowHeight{2}=0;
         solvedInput=equationBox.Value;
-        copyText=''; copyButton.Enable='off'; copyButton.Text='Copier pour la saisie';
+        copyText=''; copyButton.Enable='off'; copyButton.Text='Copier';
         for ax=axesSpec
             if ~isempty(ax.Children), cla(ax); end
         end
@@ -413,7 +512,7 @@ function figureUI = Version2
                         refreshZ([],[]);
                     end
                     writeRows(S.rows); showAnswer(S.answers);
-                    copyText=S.copy; copyButton.Text='Copier la réponse';
+                    copyText=S.copy; copyButton.Text='Copier';
                     tabs.SelectedTab=answerTab; return
                 end
                 if strcmp(operationBox.Value,'Réalisation de filtre')
@@ -442,7 +541,7 @@ function figureUI = Version2
                     refreshZ([],[]);
                 end
                 writeRows(S.rows); showAnswer(S.answers); copyText=S.copy;
-                copyButton.Text='Copier la réponse';
+                copyButton.Text='Copier';
                 zReplies=S.copies;
                 if numel(zReplies)>1
                     copyBranch.Items=cellfun(@(label) ['Copier la branche · ' label], ...
@@ -717,6 +816,14 @@ function figureUI = Version2
                 {'text',ME.message}, ...
                 {'text','Ajoute seulement les informations presentes dans l''enonce. Aucune ROC ni hypothese n''est devinee.'}});
             tabs.SelectedTab=textTab;
+            resultStatus.Text='Saisie à vérifier'; resultStatus.FontColor=palette.error;
+            answer.Interpreter='none'; answer.Text='Consultez l’onglet Démarche pour corriger la saisie.';
+        end
+    end
+    function finishSolve
+        solveButton.Enable='on';
+        if strcmp(resultStatus.Text,'Calcul en cours…')
+            resultStatus.Text='Résultat'; resultStatus.FontColor=palette.ink;
         end
     end
     function copyAnswer(~,~)
@@ -792,7 +899,7 @@ function figureUI = Version2
         rows={{'text','Système LTI au repos initial. La relation Y(z)=H(z)X(z) donne le quotient.'}, ...
             {'eq',['H(z)=\frac{Y(z)}{X(z)}=\frac{' latexCalcul(signal.Y) '}{' latexCalcul(signal.X) '}']}, {'eq',formula}};
         writeRows(rows); showAnswer({formula}); tabs.SelectedTab=answerTab;
-        copyText=['H(z)=' char(H)]; copyButton.Text='Copier la réponse'; copyButton.Enable='on';
+        copyText=['H(z)=' char(H)]; copyButton.Text='Copier'; copyButton.Enable='on';
     end
 
     function solveFilterZ()
@@ -815,7 +922,7 @@ function figureUI = Version2
         end
         rows{end+1}={'eq',formula};
         writeRows(rows); showAnswer({formula}); tabs.SelectedTab=blocksTab;
-        copyText=['H(z)=' char(H)]; copyButton.Text='Copier la réponse';
+        copyText=['H(z)=' char(H)]; copyButton.Text='Copier';
     end
 
     function labels=branchLabels(branches)
@@ -850,7 +957,9 @@ function figureUI = Version2
         if count<=4, spectrumGrid.RowHeight(:)={'1x'}; end
         spectrumGrid.Scrollable=count>4;
         axesSpec=gobjects(1,count);
-        for k=1:count, axesSpec(k)=uiaxes(spectrumGrid); end
+        for k=1:count
+            axesSpec(k)=uiaxes(spectrumGrid); styleAxes(axesSpec(k));
+        end
     end
     function showProperties(raw,info)
         [xp,X,steps,conditions,impulses,spectrumLatex]=fourierProprietes(raw,info.parameters);

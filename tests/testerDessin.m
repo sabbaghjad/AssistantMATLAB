@@ -21,10 +21,10 @@ box=findall(fig,'Type','uieditfield','Visible','on');
 base=box.Value;
 [~,~,original]=fourierSignalDessine(base);
 assert(abs(original.X(original.w==0)+1)<1e-12);
-copy=findall(fig,'Text','Copier pour la saisie');
+copy=findall(fig,'Tag','copierResultat');
 assert(strcmp(copy.Enable,'on'));
 box.Value=[base '; a=-2,b=-1,c=5'];
-run=findall(fig,'Text','RESOUDRE'); run.ButtonPushedFcn(run,[]);
+run=findall(fig,'Tag','resoudre'); run.ButtonPushedFcn(run,[]);
 assert(isempty(findall(fig,'Text','Resolution impossible avec les donnees actuelles')));
 [rows,result,transformed]=fourierSignalDessine(box.Value);
 assert(any(cellfun(@(row) contains(row{2},'X_1\left(-\omega\right)='),rows)));
@@ -50,7 +50,7 @@ for exercise={ [base '; T=11; nb=3; n=-1,0,1'], '2*rect(t-0.5,2)-trian(t+1,2); T
     raw=exercise{1};
     T=11; if contains(raw,'T=7'), T=7; end
     box.Value=raw; run.ButtonPushedFcn(run,[]);
-    answer=findall(findall(fig,'Type','uitab','Title','Réponse'),'Type','uilabel');
+    answer=findall(fig,'Tag','resultatMathematique');
     assert(any(startsWith(string(answer.Text),'$X(\omega)=')));
     assert(any(strcmp(string(answer.Text),"$T="+T+"$")));
     [~,~,periodic]=fourierPeriodisation(raw);

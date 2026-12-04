@@ -1,6 +1,10 @@
 # Consignes pour AssistantMATLAB
 
-Lire [CONTEXTE_PROJET.md](CONTEXTE_PROJET.md) et [CHANGELOG.md](CHANGELOG.md) avant les modifications. Le code et les tests décrivent le comportement actuel. Les notes dans `docs/` documentent aussi des objectifs historiques ou futurs.
+## Analyse et périmètre
+
+- Utiliser le contexte déjà établi et les sections pertinentes de [CONTEXTE_PROJET.md](CONTEXTE_PROJET.md) et [CHANGELOG.md](CHANGELOG.md). Consulter seulement les fichiers nécessaires à la tâche. Vérifier le comportement actuel dans le code ou les tests concernés si la documentation ne suffit pas.
+- Consulter les TP, corrigés, rapports et benchmarks lorsqu’ils éclairent directement le problème. Réserver les audits globaux aux changements transversaux ou aux demandes explicites.
+- Limiter le travail au périmètre demandé. Éviter les corrections et optimisations non sollicitées, les commandes redondantes et les comptes rendus disproportionnés.
 
 ## Exigences permanentes
 
@@ -19,7 +23,7 @@ Lire [CONTEXTE_PROJET.md](CONTEXTE_PROJET.md) et [CHANGELOG.md](CHANGELOG.md) av
 
 ## Conception et performances
 
-- Avant toute implémentation, relire les optimisations et leurs conditions d’application dans [CONTEXTE_PROJET.md](CONTEXTE_PROJET.md) et [CHANGELOG.md](CHANGELOG.md). Préserver les raccourcis certifiés, les réutilisations et les initialisations différées documentés.
+- Lorsqu’un changement touche un parcours optimisé, consulter les optimisations pertinentes et leurs conditions d’application. Préserver les raccourcis certifiés, les réutilisations et les initialisations différées documentés.
 - Réutiliser les moteurs et fonctions existants. Choisir les méthodes les plus rapides qui respectent les exigences d’exactitude. Privilégier les tables, les propriétés et les formules directes, ainsi que le calcul numérique lorsque la méthode est fiable. Réserver le calcul symbolique aux besoins d’exactitude, de certification ou de paramètres libres. Éviter les appels superflus à `simplify`, `solve`, `subs`, `expand`, `limit` et aux autres opérations symboliques coûteuses.
 - Calculer une seule fois chaque résultat intermédiaire réutilisable. Partager ces résultats entre la réponse, la démarche et les graphiques lorsque les données et hypothèses coïncident. Réutiliser le LaTeX déjà produit si la forme affichée est identique. Garder distincts les calculs dont les paramètres de tracé diffèrent des données de résolution.
 - Préserver les temps de démarrage, de navigation et de résolution existants lorsque les nouvelles fonctions sont inutilisées. Initialiser leurs composants et dépendances à la demande. Charger les ressources de l’éditeur graphique de schémas fonctionnels uniquement à son ouverture. Générer les graphiques demandés, réutiliser les composants graphiques et éviter les rafraîchissements redondants, notamment la reconstruction des cartes lors d’un simple changement de composante. Limiter les dépendances ainsi que la consommation de mémoire et de CPU.
@@ -27,8 +31,15 @@ Lire [CONTEXTE_PROJET.md](CONTEXTE_PROJET.md) et [CHANGELOG.md](CHANGELOG.md) av
 ## Développement et validation
 
 - La campagne de performance documentée est clôturée. Utiliser la version stable optimisée comme référence de performance. Développer sur le bureau et récupérer les versions publiées depuis GitHub sur le portable. Observer la copie de travail et l’état distant avant d’éditer ou de publier.
-- Après chaque tranche de développement, exécuter les tests de non-régression, mesurer les nouvelles fonctions et comparer à la référence les parcours existants susceptibles d’être touchés, y compris le démarrage et la navigation lorsqu’ils sont concernés. Utiliser les bancs existants, notamment [auditPerformances](tests/auditPerformances.m) et [auditRefonteUI](tests/auditRefonteUI.m) selon le périmètre. Dimensionner les mesures selon les parcours touchés. Diagnostiquer et corriger toute régression significative et reproductible avant de valider la tranche.
+- Adapter la validation au changement. Pour la documentation seule, vérifier les fichiers modifiés sans lancer MATLAB. Pour une modification mineure, faire des vérifications ciblées. Pour un bug, lancer les tests directement concernés. Pour une fonctionnalité, tester les nouveaux cas et les comportements existants potentiellement touchés. Pour une modification importante du moteur mathématique, lancer la suite complète de non-régression.
+- Réutiliser les résultats de tests déjà réussis tant que le code et les conditions qui les rendent pertinents n’ont pas changé. Privilégier les sorties synthétiques et lire les journaux détaillés en cas d’erreur.
+- Mesurer les performances uniquement si le changement peut affecter les temps ou les ressources. Cibler les parcours concernés avec [auditPerformances](tests/auditPerformances.m) ou [auditRefonteUI](tests/auditRefonteUI.m). Diagnostiquer et corriger toute régression significative et reproductible avant validation.
 - Conserver un instantané avant toute nouvelle optimisation. Comparer les mêmes saisies, options de tracé, version MATLAB et périmètres. Isoler démarrage, calcul avec démarche, échantillonnage, dessin, changements d’onglet ou de composante. Faire des sessions indépendantes avec ordre alterné ou inversé et garder les mesures individuelles.
 - Utiliser `timeit` pour le calcul isolé, `tic/toc` pour les parcours UI, et le Profiler pour localiser les appels et établir les causes. Désactiver le Profiler pendant le chronométrage principal. Rapporter gains, régressions et variabilité. La variation de mémoire du processus ne mesure pas son pic.
-- Lancer MATLAB Unit Testing et comparer les données de rendu avant/après. Vérifier le texte des réponses et des démarches, la logique de filtrage des régions, les séries tracées et leur tolérance selon le problème. Compléter par un test ciblé lorsqu’un calcul ou une frontière peut régresser.
+- Si le changement peut affecter le rendu, comparer les réponses, les démarches, le filtrage des régions et les données graphiques concernés. Réserver la comparaison complète des parcours aux changements qui la justifient. Couvrir par un test ciblé les calculs ou frontières susceptibles de régresser.
 - ELE265_Interface est l’application de référence d’un ami. Consultation et exécution à des fins d’analyse uniquement. Garder ses fichiers intacts et adapter seulement les idées compatibles avec les démarches d’AssistantMATLAB.
+
+## Documentation
+
+- Maintenir [CONTEXTE_PROJET.md](CONTEXTE_PROJET.md) et [CHANGELOG.md](CHANGELOG.md) à jour au fil des changements pertinents. Mettre à jour `AGENTS.md` lorsque les règles évoluent, [Catalogue_Saisie.md](Catalogue_Saisie.md) lorsque les fonctionnalités ou syntaxes changent, et [FEUILLE_DE_ROUTE.md](FEUILLE_DE_ROUTE.md) lorsque l’avancement change.
+- Modifier les sections concernées en conservant le format existant. Éviter les réécritures et les réaudits systématiques.

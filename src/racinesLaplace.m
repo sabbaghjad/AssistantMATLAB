@@ -1,4 +1,4 @@
-function R=racinesLaplace(X,s,entire)
+function [R,zeroMultiplicity]=racinesLaplace(X,s,entire)
 % Calculer les racines isolées et les familles dues à une exponentielle.
 [N,D]=numden(X);
 R=struct('poles',sym([]),'zeros',sym([]),'multiplicity',[], ...
@@ -21,8 +21,9 @@ elseif ~entire
     R.polesKnown=false;
 end
 if isfinite(dN)
-    R.zeros=racinesPolynomiales(N,s,dN);
+    [R.zeros,zeroMultiplicity]=racinesPolynomiales(N,s,dN);
 else
+    zeroMultiplicity=[];
     R.family=familleExponentielle(N,s);
     R.zerosKnown=~isempty(R.family);
 end

@@ -67,6 +67,7 @@ if ~isempty(entered)
         entered=[name ' = ' entered];
     else
         name=label{1};
+        if strcmp(name,'X(z)'), sequence='x[n]'; end
         if strcmp(name,'H(z)'), sequence='h[n]';
         elseif strcmp(name,'S(z)'), sequence='s[n]'; end
     end

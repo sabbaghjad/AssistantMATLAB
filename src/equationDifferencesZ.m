@@ -1,4 +1,4 @@
-function S=equationDifferencesZ(input)
+function S=equationDifferencesZ(input,prepared)
 % Résoudre une récurrence linéaire à coefficients constants pour n >= 0.
 [raw,info]=optionsEnonce(input);
 parts=strsplit(regexprep(strrep(raw,'−','-'),'\s+',''),';');
@@ -17,7 +17,11 @@ sides=strsplit(parts{1},'=');
 q=sym('q'); z=sym('z'); n=sym('n');
 afficher=@(expr) fractionZParPuissances(expr,q,true);
 afficherZ=@(expr) afficher(subs(expr,z,1/q));
-[coefficients,order]=lireRecurrence(sides{1},[n z q]);
+if nargin<2
+    [coefficients,order]=lireRecurrence(sides{1},[n z q]);
+else
+    coefficients=prepared.a; order=numel(coefficients)-1;
+end
 initial=lireConditions(parts(2:end),order,[n z q]);
 powers=q.^(0:order);
 A=sum(coefficients.*powers);
@@ -26,9 +30,13 @@ assert(isempty(regexp(rhs,'\<y\[','once')), ...
     'Isoler les termes en y[n−k] à gauche et donner l’excitation à droite.');
 excitationInfo=info;
 excitationInfo.support='causal';
-[U,excitationRows,branch]=directeZ(rhs,excitationInfo,afficherZ);
-assert(branch.includesInfinity, ...
-    'Saisir une excitation définie pour n ≥ 0, avec des impulsions ou des échelons sans avance.');
+if nargin<2
+    [U,excitationRows,branch]=directeZ(rhs,excitationInfo,afficherZ);
+    assert(branch.includesInfinity, ...
+        'Saisir une excitation définie pour n ≥ 0, avec des impulsions ou des échelons sans avance.');
+else
+    U=prepared.U; excitationRows=prepared.rows;
+end
 U=subs(U,z,1/q);
 
 rows={{'title','Transformée en Z unilatérale'}, ...

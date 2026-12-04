@@ -174,28 +174,34 @@ function figureUI = Version2
         if isempty(taskKey) || ~strcmp(modeBox.Value,taskKey{1})
             if isFourier
                 operationBox.Items={'Directe','Inverse','Énergie', ...
-                    'Échantillonnage','Comparer les spectres'};
+                    'Échantillonnage','Comparer les spectres','Réponse fréquentielle'};
             elseif strcmp(modeBox.Value,'Z')
-                operationBox.Items={'Directe','Inverse','Fonction de transfert','Réalisation de filtre','Équation aux différences'};
+                operationBox.Items={'Directe','Inverse','Fonction de transfert','Réalisation de filtre','Équation aux différences','Réponse fréquentielle'};
             else
-                operationBox.Items={'Directe','Inverse','Réponse à une entrée','Réponse à l’échelon','Équation différentielle'};
+                operationBox.Items={'Directe','Inverse','Réponse à une entrée','Réponse à l’échelon','Équation différentielle','Réponse fréquentielle'};
             end
         end
         currentTask={modeBox.Value,operationBox.Value};
         if isequal(currentTask,taskKey), return; end
+        frequencyTask=strcmp(operationBox.Value,'Réponse fréquentielle');
         taskKey=currentTask;
         context.Text=strjoin(currentTask,' · ');
         resultStatus.Text='Résultat'; resultStatus.FontColor=palette.ink;
         if ~isempty(blocksTab), delete(blocksTab); blocksTab=[]; end
-        if isFourier && isempty(spectraTab)
+        if (isFourier || frequencyTask) && isempty(spectraTab)
             spectraTab=uitab(tabs,'Title','Spectre de Fourier','BackgroundColor',palette.paper);
             spectrumGrid=uigridlayout(spectraTab,[2 2],'BackgroundColor',palette.paper);
-        elseif ~isFourier && ~isempty(spectraTab)
+        elseif ~isFourier && ~frequencyTask && ~isempty(spectraTab)
             if isequal(tabs.SelectedTab,spectraTab), tabs.SelectedTab=answerTab; end
             delete(spectraTab);
             spectraTab=[];
             spectrumGrid=[];
             axesSpec=gobjects(1,0);
+        end
+        if frequencyTask
+            spectraTab.Title='Réponse fréquentielle';
+        elseif isFourier
+            spectraTab.Title='Spectre de Fourier';
         end
         if ~isFourier && isempty(rocTab)
             rocTab=uitab(tabs,'BackgroundColor',palette.paper);
@@ -214,16 +220,31 @@ function figureUI = Version2
         end
         filterTask=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Réalisation de filtre');
         zTransform=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Inverse');
+        differenceTask=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Équation aux différences');
+        zFrequency=~isFourier && frequencyTask && strcmp(modeBox.Value,'Z');
         energyTask=strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Énergie');
-        interpretationGrid.Visible=zTransform || energyTask;
+        interpretationGrid.Visible=zTransform || zFrequency || energyTask || differenceTask;
         left.RowHeight{5}=0;
-        if zTransform || energyTask, left.RowHeight{5}=36; end
+        if zTransform || zFrequency || energyTask || differenceTask, left.RowHeight{5}=36; end
         if energyTask
             interpretationLabel.Text='Calcul';
             interpretationBox.ItemsData={};
-            interpretationBox.Items={'Densité spectrale','Parseval'};
-            interpretationBox.ItemsData={'densite','parseval'};
+            interpretationBox.Items={'Densité spectrale','Parseval','Énergie en bande'};
+            interpretationBox.ItemsData={'densite','parseval','bande'};
             interpretationBox.Value='densite';
+        elseif zFrequency
+            interpretationLabel.Text='Calcul';
+            interpretationBox.ItemsData={};
+            interpretationBox.Items={'Analyser H(z)','Filtre coupe-bande'};
+            interpretationBox.ItemsData={'analyse','coupeBande'};
+            interpretationBox.Value='analyse';
+        elseif differenceTask
+            interpretationLabel.Text='Calcul';
+            interpretationBox.ItemsData={};
+            interpretationBox.Items={'Résoudre avec une excitation','Équation ↔ H(z)', ...
+                'Trouver les conditions initiales','Trouver l’entrée x[n]'};
+            interpretationBox.ItemsData={'excitation','conversion','conditions','entree'};
+            interpretationBox.Value='excitation';
         elseif zTransform && ~ismember(interpretationBox.Value,{'impulsion','echelon','suite'})
             interpretationLabel.Text='Suite';
             interpretationBox.ItemsData={};
@@ -268,6 +289,8 @@ function figureUI = Version2
                         suggestion='H(s)=1/((s+1)*(s+2)); rocMin=-1';
                     case 'Équation différentielle'
                         suggestion="y''(t)+3*y'(t)+2*y(t)=1; y(0)=1; y'(0)=1";
+                    case 'Réponse fréquentielle'
+                        suggestion='H(s)=s^2/(s+10)^2; support=causal; points=1,10,100';
                 end
             end
         else
@@ -276,9 +299,11 @@ function figureUI = Version2
             elseif strcmp(operationBox.Value,'Fonction de transfert')
                 suggestion='Y(z)=1/(1-z^(-1)/2); X(z)=1';
             elseif filterTask
-                suggestion='H(z)=1/(1-0.49*q^2)';
+                suggestion='H(z)=1/(1-0.49*z^-2)';
             elseif strcmp(operationBox.Value,'Équation aux différences')
                 suggestion='y[n]+6*y[n-1]+8*y[n-2]=8*delta[n]; y[-1]=5; y[-2]=2';
+            elseif frequencyTask
+                suggestion='H(z)=3*(1+z^-2); support=causal; Fe=120';
             else
                 suggestion='(2-z^(-1))/(1-z^(-1)-0.75*z^(-2)); support=causal';
             end
@@ -292,6 +317,9 @@ function figureUI = Version2
         end
         if energyTask
             suggestion='A*exp(-a*t)*(u(t)-u(t-1))';
+        end
+        if isFourier && frequencyTask
+            suggestion="y'(t)+y(t)=x(t); x(t)=sinc(t)/pi";
         end
         newTask=ismember(operationBox.Value,{'Échantillonnage','Comparer les spectres'});
         if newTask
@@ -318,7 +346,28 @@ function figureUI = Version2
     function updateStepHint(~,~)
         if ~strcmp(modeBox.Value,'Z'), return; end
         foot.Text='';
-        if strcmp(interpretationBox.Value,'echelon') && strcmp(operationBox.Value,'Inverse')
+        if strcmp(operationBox.Value,'Réponse fréquentielle')
+            if strcmp(interpretationBox.Value,'coupeBande')
+                equationBox.Value='Fe=480; f0=60';
+                foot.Text='Fe : échantillonnage · f0 : fréquence à supprimer (Hz)';
+            else
+                equationBox.Value=suggestion;
+            end
+        elseif strcmp(operationBox.Value,'Équation aux différences')
+            switch interpretationBox.Value
+                case 'conversion'
+                    equationBox.Value='y[n]=x[n]+y[n-2]/4';
+                    foot.Text='Saisir une récurrence ou H(z). Ajouter x[n]=… pour calculer y[n].';
+                case 'conditions'
+                    equationBox.Value='y[n]=x[n]+y[n-2]/4; y[n]=(1/2)^n*u[n]; x[n]=0';
+                    foot.Text='Indiquer la sortie imposée et l’entrée connue.';
+                case 'entree'
+                    equationBox.Value='y[n]=x[n]+y[n-2]/4; y[n]=(1/2)^n*u[n]; repos';
+                    foot.Text='Indiquer la sortie imposée et les conditions initiales.';
+                otherwise
+                    equationBox.Value=suggestion;
+            end
+        elseif strcmp(interpretationBox.Value,'echelon') && strcmp(operationBox.Value,'Inverse')
             foot.Text='Donne H(z) ou une fraction seule. Si tu as déjà S(z), écris S(z)=…';
         end
         resizeHint();
@@ -486,6 +535,19 @@ function figureUI = Version2
         if ~isempty(graphAx.Children), cla(graphAx); end
         xlim(graphAx,'auto');
         try
+            if strcmp(operationBox.Value,'Réponse fréquentielle')
+                notch=strcmp(modeBox.Value,'Z') && strcmp(interpretationBox.Value,'coupeBande');
+                S=reponseFrequentielle(equationBox.Value,modeBox.Value,drawBox.Value,notch);
+                tracerReponseFrequentielle(S.plots);
+                writeRows(S.rows); showAnswer(S.answers);
+                copyText=S.copy; tabs.SelectedTab=answerTab; return
+            end
+            if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Énergie') && ...
+                    strcmp(interpretationBox.Value,'bande')
+                [R,formula,~,copyText,bandPlot]=fourierEnergie(equationBox.Value,'bande',{},drawBox.Value);
+                if ~isempty(bandPlot), tracerEnergieBande(bandPlot); end
+                writeRows(R); showAnswer({formula}); tabs.SelectedTab=answerTab; return
+            end
             if strcmp(modeBox.Value,'Fourier') && ismember(operationBox.Value,{'Inverse','Énergie'}) && ...
                     contains(equationBox.Value,';')
                 error('Écris les valeurs directement dans la formule pour ce calcul.');
@@ -497,13 +559,16 @@ function figureUI = Version2
             [raw,info]=optionsEnonce(equationBox.Value);
             if strcmp(modeBox.Value,'Z')
                 if strcmp(operationBox.Value,'Équation aux différences')
-                    S=equationDifferencesZ(equationBox.Value);
-                    if drawBox.Value
+                    solver=@equationDifferencesZ;
+                    goal=interpretationBox.Value;
+                    if ~strcmp(goal,'excitation'), solver=@(input) conversionRecurrenceZ(input,goal); end
+                    S=solver(equationBox.Value);
+                    if drawBox.Value && ~isempty(S.branches)
                         zPlot=S;
                         if ~isempty(info.plotValues)
                             try
                                 plotInput=strjoin([{equationBox.Value} strcat('param=',info.plotValues)],';');
-                                zPlot=equationDifferencesZ(plotInput);
+                                zPlot=solver(plotInput);
                             catch err
                                 S.rows{end+1}={'text',['Paramètres de tracé : ' err.message]};
                             end
@@ -906,9 +971,8 @@ function figureUI = Version2
         if ~isempty(blocksTab), delete(blocksTab); blocksTab=[]; end
         selected=formNames([formBoxes.Value]);
         assert(~isempty(selected),'Cocher au moins une forme de réalisation.');
-        [H,forms]=realisationFiltreZ(equationBox.Value,selected);
-        formula=['H(z)=' latexCalcul(H)];
-        rows={{'text','Réalisation causale au repos initial.'},{'eq','q=z^{-1}'}};
+        [H,forms,formula]=realisationFiltreZ(equationBox.Value,selected);
+        rows={{'text','Réalisation causale au repos initial.'}};
         blocksTab=uitab(tabs,'Title','Schémas en blocs');
         blockLayout=uigridlayout(blocksTab,[1 1]);
         blockTabs=uitabgroup(blockLayout);
@@ -943,9 +1007,46 @@ function figureUI = Version2
     end
 
     function tabChanged(~,event)
-        if ~isempty(spectrumGrid) && isequal(event.NewValue,spectraTab) && isempty(axesSpec)
+        if ~isempty(spectrumGrid) && isequal(event.NewValue,spectraTab) && isempty(axesSpec) && ...
+                ~strcmp(operationBox.Value,'Réponse fréquentielle')
             configureSpectrum(4);
         end
+    end
+
+    function tracerReponseFrequentielle(plots)
+        if isempty(plots), return; end
+        configureSpectrum(numel(plots));
+        for k=1:numel(plots)
+            P=plots{k}; ax=axesSpec(k);
+            legend(ax,'off');
+            hold(ax,'on');
+            plot(ax,P.x,P.y,'DisplayName',P.title);
+            if ~isempty(P.extra)
+                plot(ax,P.x,P.extra,'--','DisplayName','Asymptotes');
+                legend(ax,'show','Location','best');
+            end
+            if ~isempty(P.lines)
+                stem(ax,P.lines(:,1),P.lines(:,2),'filled','DisplayName','Poids des raies');
+                legend(ax,'show','Location','best');
+            end
+            hold(ax,'off'); grid(ax,'on');
+            if P.log, ax.XScale='log'; else, ax.XScale='linear'; end
+            title(ax,P.title); xlabel(ax,P.xlabel); ylabel(ax,P.ylabel);
+        end
+    end
+
+    function tracerEnergieBande(P)
+        configureSpectrum(1);
+        ax=axesSpec(1); ax.XScale='linear';
+        hold(ax,'on');
+        for k=1:size(P.bands,1)
+            idx=P.w>=P.bands(k,1) & P.w<=P.bands(k,2);
+            area(ax,P.w(idx),P.density(idx),'FaceAlpha',0.22,'EdgeColor','none');
+        end
+        plot(ax,P.w,P.density);
+        hold(ax,'off'); grid(ax,'on');
+        title(ax,'Densité et bandes intégrées');
+        xlabel(ax,'ω (rad/s)'); ylabel(ax,'K |X(ω)|² / (2π)');
     end
 
     function configureSpectrum(count)

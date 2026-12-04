@@ -15,6 +15,14 @@ Le premier argument reprend ce qui est entre parenthèses. Le deuxième reprend 
 
 ## Fourier → Directe
 
+| Sur ta feuille | Dans la saisie |
+| --- | --- |
+| Somme de fenêtres décalées | `-rect(t+3.5,3)+trian(t-1,4)` |
+| Dérivée d’un signal dont le spectre est donné | `diff(x(t),t,1); X(omega)=10/(4+1i*omega)` |
+| Convolution de deux signaux | `exp(-t)*u(t)@exp(-2*t)*u(t)` |
+
+Le bouton **Dessiner une fenêtre** permet de composer un motif à partir de formes. Le dessin produit une expression que tu peux modifier dans la saisie. Les opérations sur un spectre connu comprennent notamment la dérivation, l’échelle et le retard, ainsi que la modulation ou le produit dans les cas reconnus.
+
 | Après le point-virgule | Rôle |
 | --- | --- |
 | `X(omega)=…` ou `X(w)=…` | Spectre de référence pour une opération sur `x(t)`. |
@@ -23,12 +31,15 @@ Le premier argument reprend ce qui est entre parenthèses. Le deuxième reprend 
 | `nb=3` | Nombre de périodes à afficher. Utiliser avec `T`. |
 | `n=-1,0,1` | Indices des copies à tracer. Utiliser avec `T`. |
 | `intervalle=-5,5` | Bornes du tracé temporel pour les formes qui l’acceptent. |
+| `a=2` | Valeur affectée directement à un paramètre dans les formes qui l’acceptent. |
 
 ## Fourier → Inverse
 
 | Saisie | Après le point-virgule |
 | --- | --- |
 | Spectre seul ou préfixé par `X(omega)=`. Le spectre compatible copié depuis Directe peut être collé tel quel. | Aucune option. |
+
+Les paires reconnues comprennent les rectangles, triangles, sinc, raies et fractions exponentielles prises en charge. Pour la restitution du cas triangulaire du TP4, copie le spectre échantillonné, colle-le dans **Inverse**, puis ajoute `*rect(omega,omegae)` à l’expression copiée. Le moteur reconnaît le produit dans les configurations prévues pour cette restitution.
 
 ## Fourier → Énergie
 
@@ -37,6 +48,30 @@ Le premier argument reprend ce qui est entre parenthèses. Le deuxième reprend 
 | Densité spectrale | `exp(-2*t)*(u(t)-u(t-1))` | Aucune option. |
 | Parseval | `sinc(t)` | Aucune option. |
 | L’un ou l’autre à partir d’un spectre | `X(omega)=rect(omega,2)` | Aucune option. |
+| Énergie en bande | `20*exp(-2*t)*u(t); bandes=0,2*sqrt(3); miroir=oui; facteur=40` | Bandes en rad/s. Séparer les paires de bornes par `\|`. `miroir=oui` ajoute les intervalles négatifs. Le facteur vaut 1 par défaut. |
+
+## Réponse fréquentielle
+
+| Notion | Exemple | Résultat et options |
+| --- | --- | --- |
+| Fourier | `y'(t)+y(t)=x(t); x(t)=sinc(t)/pi` | Calcul de `Y(omega)=H(omega)*X(omega)`. Le système peut aussi être donné par `H(omega)=…`, ou par `H(s)=…` avec sa RdC. L’entrée peut être donnée par `X(omega)=…`. Les Dirac gardent leurs poids dans la démarche. |
+| Z | `H(z)=3*(1+z^-2); support=causal; Fe=120` | Décision sur le cercle unité, module, phase et lecture par les distances aux pôles et zéros. `points=0,pi/2,pi` en rad/échantillon par défaut. Avec `Fe=`, les points et les bornes du tracé sont en Hz. |
+| Laplace | `H(s)=s^2/(s+10)^2; support=causal; points=1,10,100` | Décision sur l’axe imaginaire, valeurs aux points choisis et Bode en rad/s. `intervalle=0.1,1000` règle la plage logarithmique. |
+
+En Z et Laplace, utiliser les indications de support ou les bornes données dans l’énoncé. Lorsqu’une évaluation est demandée malgré une RdC incompatible, `formelle` affiche la substitution algébrique avec son statut.
+
+| Après le point-virgule | Rôle |
+| --- | --- |
+| `points=0,pi/2,pi` | Points en Z dans la bande de Nyquist. En Laplace, choisir des pulsations positives ou nulles. |
+| `intervalle=-10,10` | Étendue du tracé en Fourier, en rad/s. En Z, rester dans la bande de Nyquist. En Laplace, les bornes de l’axe logarithmique sont strictement positives. |
+| `param=a=2` ou `trace=a=2` | Valeur du calcul ou valeur de tracé, dans les parcours qui utilisent un paramètre. Une valeur de tracé seule ne suffit pas à établir la RdC. |
+| `condition=a>0` | Hypothèse sur un paramètre de la fraction rationnelle en Z ou Laplace. |
+
+En Fourier, le filtrage d’une raie pondère un Dirac simple à sa fréquence. L’entrée et le système doivent avoir des formes compatibles avec la transformation ou le produit demandé.
+
+Dans **Z → Réponse fréquentielle → Filtre coupe-bande**, saisir `Fe=480; f0=60` pour construire le filtre FIR du TP5 5.25. Les deux fréquences sont en Hz et `f0` doit être comprise entre 0 et `Fe/2`. La réponse donne `H(z)` en puissances de `z^-1`. Le tableau évalue par défaut 0 Hz, la fréquence à supprimer et Nyquist. `points=` et `intervalle=` permettent de choisir les fréquences du tableau et les bornes du tracé.
+
+Pour vérifier le correcteur du TP5 5.25 f après l’avoir trouvé, sélectionne **Analyser H(z)** et saisis `H(z)=(1-sqrt(2)*z^-1+z^-2)*(1+z^-1/sqrt(2)); support=causal; Fe=480; points=0,60,240`.
 
 ## Fourier → Échantillonnage
 
@@ -65,6 +100,12 @@ Pour une convolution, sépare les suites par `@` avant le point-virgule. Ex. `de
 
 En Z directe, l’application traite la suite saisie comme une réponse impulsionnelle pour le diagnostic du système.
 
+| Sur ta feuille | Dans la saisie |
+| --- | --- |
+| Exponentielle retardée | `a^(n-1)*u[n-1]` |
+| Sinusoïde causale | `sin(omega0*n)*u[n]` |
+| Suite bilatérale | `a^abs(n); condition=abs(a)<1; condition=a~=0` |
+
 | Après le point-virgule | Rôle |
 | --- | --- |
 | `support=causal` ou `support=n>=0` | Indique un support à partir de n = 0. |
@@ -75,6 +116,8 @@ En Z directe, l’application traite la suite saisie comme une réponse impulsio
 ## Z → Inverse
 
 Avec **Réponse à l’échelon**, saisis `H(z)=…` ou la fraction seule. Si tu as déjà calculé la transformée de la réponse à l’échelon, indique `S(z)=…`.
+
+Choisis **Réponse impulsionnelle** pour étudier un système à partir de H(z), ou **Suite quelconque** pour retrouver une suite et sa RdC. Sans support ni bornes, les branches compatibles sont proposées. Le tracé permet de choisir la région et la composante.
 
 | Après le point-virgule | Rôle |
 | --- | --- |
@@ -98,11 +141,23 @@ L’ordre des deux expressions est libre. `q` désigne `z^(-1)`.
 
 | Avant le point-virgule | Après le point-virgule |
 | --- | --- |
-| Fonction de transfert rationnelle, par exemple `H(z)=1/(1-0.49*q^2)`, avec `q=z^(-1)`. Le préfixe `H(z)=` est facultatif. | Aucune option. |
+| Fonction de transfert rationnelle, par exemple `H(z)=1/(1-0.49*z^-2)`. Le préfixe `H(z)=` est facultatif. | `param=a=2` fixe un coefficient lorsque nécessaire. |
 
 Coche au moins une forme dans l’interface parmi **Directe I**, **Directe II**, **Cascade** et **Parallèle**.
+Les formes Cascade et Parallèle demandent des coefficients déterminés. La réalisation est causale et s’exprime en retards.
 
 ## Z → Équation aux différences
+
+Pour les questions inverses, indiquer la sortie imposée après la récurrence. Deux exemples du TP5 5.18 figurent ci-dessous.
+
+| Choix dans Calcul | Saisie |
+| --- | --- |
+| Trouver les conditions initiales | `y[n]=x[n]+y[n-2]/4; y[n]=(1/2)^n*u[n]; x[n]=0` |
+| Trouver l’entrée x[n] | `y[n]=x[n]+y[n-2]/4; y[n]=(1/2)^n*u[n]; repos` |
+
+La recherche des conditions initiales demande une entrée connue et les valeurs passées de y libres. La recherche de l’entrée demande le repos initial ou les valeurs initiales de y. Une entrée qui commencerait avant n = 0 est incompatible avec le passé indiqué.
+
+Le mode **Équation ↔ H(z)** accepte une récurrence écrite, par exemple `y[n]=x[n]+y[n-2]/4`, ou une fonction de transfert, par exemple `H(z)=1/(1-z^-2/4)`. Il affiche la récurrence isolée en `y[n]` et la fonction de transfert au repos initial. Pour calculer la réponse temporelle, ajouter `; x[n]=delta[n]; repos` ou donner les conditions initiales `y[-k]`. Le passé de l’entrée peut être fourni avec `x[-k]`. Les indices passés de l’entrée omis valent zéro.
 
 | Avant le point-virgule | Après le point-virgule |
 | --- | --- |
@@ -120,6 +175,8 @@ Pour une convolution, sépare les signaux par `@` avant le point-virgule. Ex. `(
 | `intervalle=-6,10` | Bornes du tracé temporel. |
 
 Pour un signal bilatéral, indique le support dans l’expression. L’application calcule la RdC à partir du signal.
+
+Par exemple, `exp(-a*abs(t)); condition=a>0` décrit un signal bilatéral et `exp(-a*t)*(u(t)-u(t-T)); condition=T>0` décrit une exponentielle tronquée.
 
 ## Laplace → Inverse
 
@@ -177,6 +234,17 @@ Avant le point-virgule, saisis l’équation linéaire à coefficients constants
 | `intervalle=0,10` | Bornes du tracé temporel. La borne de début doit être positive ou nulle. |
 
 Pour une équation d’ordre N, indique toutes les valeurs de `y` et de ses dérivées jusqu’à l’ordre N − 1, même si elles valent zéro. Sépare chaque condition par un point-virgule. Tu peux aussi écrire `0+` à la place de `0`.
+Le second membre est un signal temporel ordinaire à transformée rationnelle. La résolution utilise le domaine t ≥ 0.
+
+## Paramètres et tracés
+
+| Après le point-virgule | Rôle |
+| --- | --- |
+| `param=a=2` | Remplace a dans le calcul, par exemple en Z, Laplace, réponse fréquentielle ou réalisation de filtre. En Fourier directe, utiliser une affectation simple comme `a=2`. |
+| `trace=a=1/2` | Remplace a pour l’aperçu uniquement dans les parcours qui le prennent en charge. Ex. en Z directe, `a^(n-1)*u[n-1]; trace=a=1/2`. |
+| `condition=a>0` | Déclare une hypothèse pour un calcul symbolique qui accepte les conditions. Répéter l’option pour plusieurs relations. |
+
+Le bouton **Afficher les graphiques** commande le tracé. Utilise **Copier** pour reprendre le résultat, ou choisis la branche à copier si plusieurs RdC sont compatibles.
 
 ## Syntaxe de saisie
 

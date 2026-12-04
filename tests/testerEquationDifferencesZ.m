@@ -48,6 +48,49 @@ plotTab=findall(fig,'Type','uitab','Title','Signal discret');
 graph=findall(plotTab,'Type','stem');
 assert(isscalar(graph) && isequal(graph.XData,n) && isequal(graph.YData,expected));
 assert(strcmp(graph.Parent.YLabel.String,'y[n]'));
+conversion=conversionRecurrenceZ('y[n]=x[n]+y[n-2]/4');
+transfer=1/(1-z^(-2)/4);
+assert(isAlways(simplifyFraction(conversion.H-transfer)==0) && isempty(conversion.branches));
+assert(contains(conversion.answers{1},'z^{-2}') && contains(conversion.answers{2},'y[n-2]'));
+reverse=conversionRecurrenceZ('h(z)=1/(1-z^-2/4)');
+assert(strcmp(reverse.answers{1},conversion.answers{2}));
+assert(strcmp(reverse.copy,'y[n]=x[n]+(1/4)*y[n-2]'));
+initialState=conversionRecurrenceZ('y[n]=x[n]+y[n-2]/4; x[n]=0; y[-1]=2; y[-2]=4');
+assert(max(abs(initialState.branches.sample(0:5)-(1/2).^(0:5)))<1e-12);
+inputHistory=conversionRecurrenceZ('y[n]=x[n-1]; x[n]=delta[n]; x[-1]=2');
+assert(isequal(inputHistory.branches.sample(0:3),[2 1 0 0]));
+implicit=conversionRecurrenceZ(input);
+assert(isAlways(simplifyFraction(implicit.Y-S.Y)==0));
+target='y[n]=x[n]+y[n-2]/4; y[n]=(1/2)^n*u[n]';
+findHistory=conversionRecurrenceZ([target '; x[n]=0'],'conditions');
+assert(all(isAlways(findHistory.initial==[2;4])));
+findInput=conversionRecurrenceZ([target '; repos'],'entree');
+assert(isAlways(simplifyFraction(findInput.X-(1+z^(-1)/2))==0));
+assert(isequal(findInput.branches.sample(0:3),[1 1/2 0 0]));
+try
+    conversionRecurrenceZ('y[n]=x[n-1]; y[n]=delta[n]; repos','entree');
+    error('test:avanceAcceptee','Une solution non causale a été acceptée.');
+catch err
+    assert(contains(err.message,'avant n=0'));
+end
+
+method=findall(fig,'Tag','zInterpretation');
+method.Value='conversion'; method.ValueChangedFcn(method,[]);
+entry.Value='H(z)=1/(1-z^-2/4); x[n]=delta[n]; repos';
+run.ButtonPushedFcn(run,[]);
+assert(any(contains(string(answer.Text),'y[n-2]')));
+graph=findall(plotTab,'Type','stem');
+assert(isscalar(graph) && isequal(graph.YData(1:5),[1 0 1/4 0 1/16]));
+method.Value='conditions'; method.ValueChangedFcn(method,[]);
+run.ButtonPushedFcn(run,[]);
+assert(any(contains(string(answer.Text),'y[-2]=4')));
+method.Value='entree'; method.ValueChangedFcn(method,[]);
+run.ButtonPushedFcn(run,[]);
+assert(any(startsWith(string(answer.Text),'$x[n]=')));
+graph=findall(plotTab,'Type','stem');
+assert(isscalar(graph) && isequal(graph.YData(1:4),[1 1/2 0 0]));
+method.Value='excitation'; method.ValueChangedFcn(method,[]);
+assert(strcmp(entry.Value,input));
 drawnow;
 disp('TP5 5.16 : Y(z), récurrence, conditions initiales et interface validés.');
 end

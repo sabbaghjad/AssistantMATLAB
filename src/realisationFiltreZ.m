@@ -1,4 +1,4 @@
-function [H,formes]=realisationFiltreZ(input,choix)
+function [H,formes,formuleH]=realisationFiltreZ(input,choix)
 % Calcul exact des sections dans la variable q=z^(-1).
 [raw,info]=optionsEnonce(input);
 q=sym('q'); z=sym('z');
@@ -17,19 +17,22 @@ assert(isfinite(polynomialDegree(A,q)) && isfinite(polynomialDegree(B,q)), ...
     'Saisir une fraction rationnelle en z ou z^(-1).');
 a0=subs(A,q,0);
 assert(isAlways(a0~=0,'Unknown','false'), ...
-    'Une réalisation causale à retards exige un dénominateur non nul en q=0 après simplification.');
+    'Une réalisation causale à retards exige un dénominateur de terme constant non nul en puissances de z^{-1}.');
 B=expand(B/a0); A=expand(A/a0);
 H=subs(B/A,q,1/z);
+formuleH=['H(z)=' fractionZParPuissances(B/A,q,true)];
+if any(ismember(choix,{'Directe I','Directe II'})), direct=section(B,A,q); end
 formes=struct('nom',{},'sections',{},'formule',{},'detail',{});
 for k=1:numel(choix)
     nom=choix{k};
-    sections=section(B,A,q);
     detail={};
     switch nom
         case 'Directe I'
+            sections=direct;
             detail={['y[n]=\sum_{k=0}^{M}b_k x[n-k]-\sum_{k=1}^{N}a_k y[n-k]'], ...
                 ['b=' latexCalcul(sections.b) ',\quad a=' latexCalcul(sections.a)]};
         case 'Directe II'
+            sections=direct;
             detail={['w[n]=x[n]-\sum_{k=1}^{N}a_k w[n-k]'], ...
                 ['y[n]=\sum_{k=0}^{M}b_k w[n-k]'], ...
                 ['b=' latexCalcul(sections.b) ',\quad a=' latexCalcul(sections.a)]};
@@ -44,19 +47,23 @@ for k=1:numel(choix)
         otherwise
             error('Forme de réalisation inconnue.');
     end
-    pieces=cell(1,numel(sections));
-    for i=1:numel(sections)
-        pieces{i}=['\frac{' latexCalcul(sections(i).B) '}{' latexCalcul(sections(i).A) '}'];
-        if numel(sections)>1
-            detail{end+1}=['H_{' num2str(i) '}(q)=' pieces{i}]; %#ok<AGROW>
+    formula=formuleH;
+    if ismember(nom,{'Cascade','Parallèle'})
+        pieces=cell(1,numel(sections));
+        for i=1:numel(sections)
+            pieces{i}=fractionZParPuissances(sections(i).B/sections(i).A,q,true);
+            if numel(sections)>1
+                detail{end+1}=['H_{' num2str(i) '}(z)=' pieces{i}]; %#ok<AGROW>
+                if strcmp(nom,'Cascade') && ~startsWith(pieces{i},'\frac{')
+                    pieces{i}=['\left(' pieces{i} '\right)'];
+                end
+            end
         end
-    end
-    if strcmp(nom,'Cascade')
-        formula=['H(z)=' strjoin(pieces,'\\,')];
-    elseif strcmp(nom,'Parallèle')
-        formula=['H(z)=' strjoin(pieces,'+')];
-    else
-        formula=['H(z)=' latexCalcul(B/A)];
+        if strcmp(nom,'Cascade')
+            formula=['H(z)=' strjoin(pieces,'\\,')];
+        else
+            formula=['H(z)=' strjoin(pieces,'+')];
+        end
     end
     formes(k)=struct('nom',nom,'sections',sections,'formule',formula,'detail',{detail});
 end

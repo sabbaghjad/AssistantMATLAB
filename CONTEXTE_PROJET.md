@@ -6,7 +6,7 @@ AssistantMATLAB est une application pédagogique en français pour le cours ELE-
 
 La version stable comprend les trois phases d’optimisation et la réutilisation du LaTeX en Fourier directe. La campagne de performance est clôturée. Les futurs développements sont réalisés sur le poste de bureau, puis récupérés depuis GitHub sur le portable. Voir [AGENTS.md](AGENTS.md) et [CHANGELOG.md](CHANGELOG.md).
 
-La [documentation de la refonte UI/UX](REFONTE_UI.md) décrit le panneau adaptatif, les styles partagés et le protocole de validation réseau coupé. La refonte est isolée sur sa branche en attendant l’examen des captures.
+La refonte native est intégrée à `main`. La [documentation UI/UX](REFONTE_UI.md) décrit le panneau adaptatif et le protocole réseau coupé. Le 4 décembre 2026, l’utilisateur a validé la tranche 1 et les ajouts Z. Voir le [catalogue](Catalogue_Saisie.md) pour les saisies et la [feuille de route](FEUILLE_DE_ROUTE.md) pour le périmètre suivant.
 
 ## Parcours et architecture
 
@@ -34,6 +34,14 @@ La [documentation de la refonte UI/UX](REFONTE_UI.md) décrit le panneau adaptat
 - `Version2.m` conserve aussi des routines génériques en fin de callback. Une recherche de `residue` ou `residuez` peut y conduire. Suivre le parcours depuis le callback de l’opération avant de conclure que cette routine alimente les cas mesurés lors de l’audit comparatif.
 
 ## Optimisations et choix techniques
+
+### Tranche 1 et compléments Z
+
+- `reponseFrequentielle` contrôle l’inclusion du cercle unité ou de l’axe imaginaire avant d’interpréter la substitution. Le mode `formelle` l’identifie comme une évaluation algébrique hors RdC. Les points choisis sont évalués symboliquement, et les courbes utilisent les facteurs et multiplicités déjà calculés. `spectreReponse` déduit la réponse d’une équation LTI ou utilise la réponse donnée, puis applique le produit aux courbes et pondère chaque Dirac à sa fréquence.
+- Le coupe-bande FIR place directement les zéros conjugués à l’angle déterminé par `f0/Fe`, avec un zéro double à 0 Hz ou à Nyquist. Il fournit les racines à l’analyse sans relancer leur recherche. Le 5.25 f reste manuel pour la construction du correcteur. L’analyse accepte la cascade déjà calculée.
+- `fourierEnergieBande` intègre le carré du module pondéré sur des bandes disjointes selon Parseval. Une primitive arctangente donne un résultat exact pour les spectres du premier ordre admissibles. Le repli numérique est indiqué comme approché et signale les problèmes de convergence.
+- `conversionRecurrenceZ` isole les coefficients de la récurrence, ou relit la fraction réduite via la réalisation directe. Le rapport B/A décrit le système au repos. La réponse temporelle réutilise `equationDifferencesZ` et `inverseZ`. Avec une sortie imposée, le solveur unilatéral identifie les conditions de y par coefficients ou isole X après correction des valeurs passées. Le parcours suppose une réalisation causale à coefficients constants et des suites prises en charge par la transformée en Z. Une entrée qui exigerait une avance est rejetée.
+- Les sorties en Z privilégient la notation en puissances négatives de z. Le symbole interne `q` reste disponible pour les anciens calculs et les anciennes saisies compatibles. Les tests ciblés couvrent le TP5 5.18 a et b, les quatre formes de filtre, l’encoche à 60 Hz, les frontières de convergence et l’énergie du TP4.
 
 **Phase 1.** Réduction du travail UI et Fourier redondant. Réutilisation des libellés par type et position, mise à jour groupée de la hauteur de grille, évitement des effacements d’axes déjà vides, initialisation différée de la grille spectrale. Réutilisation des résultats Fourier entre résolution et tracé lorsque les paramètres sont identiques. Les tracés nécessitant leurs propres paramètres utilisent un aperçu séparé. L’inverse Fourier propose un calcul à la demande. Lors d’un changement de composante Z ou Laplace, les traceurs évitent la reconstruction de la carte. Sur le bureau avec interface, en secondes. Fenêtres Fourier 0,502 → 0,211, inverse Fourier 0,591 → 0,331, Laplace inverse 1,396 → 1,004, inverse Z 1,269 → 0,804, ouverture froide 6,282 → 4,910, premier calcul Fourier 2,327 → 2,462. Le relevé portable de phase 1 a donné environ 32 % de gain médian pour 14 résolutions et un démarrage plus lent.
 
@@ -74,6 +82,8 @@ Les gains Z sont présents dans les deux passages du portable. Le Profiler y con
 Les tableaux résument les campagnes historiques. Les archives, profils et journaux de ces campagnes sont des résultats de travail locaux. Les deltas mémoire relevés pendant l’audit sont des instantanés du processus MATLAB.
 
 ## Suite du développement
+
+La [feuille de route](FEUILLE_DE_ROUTE.md) décrit la tranche de réponse fréquentielle et d’énergie en bande, ainsi que l’étude de l’éditeur graphique de schémas fonctionnels.
 
 La configuration énergétique expliquait l’essentiel des mauvaises performances du portable, selon le retour de l’utilisateur. Les performances sont maintenant satisfaisantes. Les gains du changement LaTeX viennent d’une campagne distincte. Le banc général reste disponible pour les futures régressions. La prochaine évolution de l’interface peut faire l’objet d’une tâche dédiée, en conservant les parcours et les démarches actuels. Les objectifs plus larges des anciennes notes du cours, dont les séries de Fourier et les signaux aléatoires, sont à confirmer si ces sujets sont demandés.
 

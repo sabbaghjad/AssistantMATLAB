@@ -1,6 +1,15 @@
 # Historique d’AssistantMATLAB
 
-## Refonte UI/UX en validation
+## 4 décembre 2026 — Tranche 1 et parcours Z validés
+
+- Fourier calcule la sortie spectrale d’un système depuis sa réponse fréquentielle ou une équation LTI écrite. La démarche traite séparément les courbes et les poids des raies.
+- Z et Laplace évaluent la réponse fréquentielle selon la région de convergence. Z donne le module, la phase et les valeurs aux fréquences choisies. Laplace ajoute les asymptotes de gain de Bode.
+- Fourier → Énergie calcule l’énergie de bandes disjointes, l’énergie totale et leur rapport. Le TP4 4.6 utilise une primitive exacte. Les quadratures numériques sont affichées comme approximations.
+- Z → Réponse fréquentielle propose le mode **Filtre coupe-bande**. Il construit le FIR exact à partir de `Fe=` et `f0=`, puis réutilise l’analyse fréquentielle. La correction du TP5 5.25 f se vérifie en saisissant la cascade calculée à la main.
+- Les exemples et les démarches de réponse fréquentielle en Z et de réalisation de filtre utilisent les puissances négatives de z. Les anciennes saisies avec `q` restent compatibles.
+- Z → Équation aux différences convertit une récurrence en fonction de transfert et réciproquement. Le calcul temporel utilise l’entrée et les valeurs passées fournies. Deux choix inverses retrouvent les conditions initiales ou l’entrée à partir d’une sortie imposée, comme au TP5 5.18.
+
+## Refonte UI/UX
 
 - Nouvelle identité AssistantMATLAB, panneau de configuration adaptatif et commandes de repli et de copie compactes.
 - Aide-mémoire repliable, lecture des démarches et graphes harmonisés, messages d’accueil et d’état.

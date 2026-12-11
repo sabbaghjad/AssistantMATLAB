@@ -1,6 +1,7 @@
-function [rows,branches,openingCount]=inverseZ(X,info,unilaterale,entered)
+function [rows,branches,openingCount]=inverseZ(X,info,unilaterale,entered,requestedLimits)
 if nargin<3, unilaterale=false; end
 if nargin<4, entered=''; end
+if nargin<5, requestedLimits=[]; end
 z=sym('z'); q=sym('q'); n=sym('n');
 afficherZ=@latexCalcul;
 name='X(z)'; sequence='x[n]';
@@ -93,6 +94,7 @@ infty=~isAlways(abs(limit(X,z,inf))==inf);
 termCache=cell(numel(P),2);
 for i=1:numel(limits)-1
     lo=limits(i); hi=limits(i+1);
+    if ~isempty(requestedLimits) && ~any(isAlways(requestedLimits(:,1)==lo & requestedLimits(:,2)==hi,'Unknown','false')), continue; end
     right=ismember(poleRadii,radii(1:i-1));
     switch support
         case {'causal','causale','n>=0'}, fits=all(right) && all(delays>=0);

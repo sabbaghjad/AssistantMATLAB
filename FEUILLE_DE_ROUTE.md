@@ -62,3 +62,9 @@ Documentation amont. [MATLAB uihtml](https://www.mathworks.com/help/matlab/ref/u
 
 - Couche graphique et compatibilité historique ajoutées localement.
 - Validation MATLAB R2026a et vérification de l’ergonomie en attente avant publication. Les corrections Fourier, l’éditeur de pôles-zéros et les nouvelles fonctions de filtres restent hors périmètre.
+
+## Analyse Z depuis les pôles et zéros
+
+- [x] Saisie structurée et sélection des résultats ; réutilisation des moteurs et approche géométrique.
+- [ ] Exécuter les tests ciblés et vérifier le rendu sous R2026a (services MathWorks bloqués dans l’environnement courant).
+- [ ] Validation utilisateur avant publication. Laplace et conception de filtres (5.25) restent hors périmètre.

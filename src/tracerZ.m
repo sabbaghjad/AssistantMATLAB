@@ -5,6 +5,7 @@ styleAxes(ax);
 if updateMap, cla(carte,'reset'); styleAxes(carte); end
 sequenceName='x[n]';
 if isfield(S,'sequenceName'), sequenceName=S.sequenceName; end
+if ~isempty(B.sample)
 try
     y=B.sample(S.n);
     switch grandeur
@@ -18,7 +19,13 @@ try
 catch
     title(ax,'Indiquer les paramètres numériques avec trace=nom=valeur.');
 end
+else
+    title(ax,'Réponse impulsionnelle non demandée.');
+end
 if ~updateMap, return; end
+if isfield(S,'mapRequested') && ~S.mapRequested
+    title(carte,'Diagramme non demandé.'); return
+end
 if ~isfield(S,'maps')
     title(carte,'La RdC de Y(z) est indiquée dans Démarche.');
     return
@@ -55,6 +62,15 @@ for j=1:2
         count=sum(points==v); label=notationCours(latexCalcul(coordinate));
         if count>1, label=[label '\ (\times ' num2str(count) ')']; end
         text(carte,real(v),imag(v),['$\ ' label '$'],'Interpreter','latex','VerticalAlignment','bottom','FontSize',10);
+    end
+end
+if isfield(S,'evaluationPoints') && ~isempty(S.evaluationPoints)
+    pts=double(S.evaluationPoints);
+    plot(carte,real(pts),imag(pts),'s','Color',[.85 .36 .1],'MarkerSize',6,'DisplayName','Points d’évaluation');
+    if isscalar(pts)
+        for root=[reshape(S.zeros,1,[]) reshape(S.poles,1,[])]
+            plot(carte,real([root pts]),imag([root pts]),':','Color',[.85 .36 .1],'HandleVisibility','off');
+        end
     end
 end
 axis(carte,'equal'); xlim(carte,[-r r]); ylim(carte,[-r r]);

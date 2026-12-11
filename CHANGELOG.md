@@ -1,5 +1,12 @@
 # Historique d’AssistantMATLAB
 
+## 11 décembre 2026 — Analyse Z depuis les pôles et zéros (validation MATLAB en attente)
+
+- Nouveau mode dans Z → Inverse, avec listes exactes, gain facultatif, support, stabilité, bornes de RdC et sélection des résultats. Réutilisation de brancheZ, inverseZ, conversionRecurrenceZ, reponseFrequentielle et tracerZ ; annulations et multiplicités traitées avant classification.
+- Décimales complexes : insertion de la multiplication explicite après conversion exacte (`0.5i`, `0.5j`).
+- Réponse fréquentielle Z (analyse) : forme développée en puissances exponentielles, substitution directe et seulement module/phase par point ; les distances et arguments intermédiaires ne sont plus affichés. Calculs et graphiques à la demande.
+- Tests ciblés dans `testerAnalysePolesZerosZ.m` (TP5 5.13/5.24, révisions 7/8, frontières et FIR non causaux). Vérification Git réussie ; exécution MATLAB bloquée par les préférences puis les services MathWorks (5202).
+
 ## 11 décembre 2026 — Composition des propriétés de Fourier (validation en attente)
 
 - Résolution récursive des dérivées, pondérations polynomiales, décalages, échelles, sommes, modulations et convolutions temporelles à partir de signaux explicites ou d’une référence. Les démarches spécialisées restent inchangées.

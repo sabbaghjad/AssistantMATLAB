@@ -11,6 +11,13 @@ if strcmp(operation,'Schéma fonctionnel')
     end
     return
 end
+if strcmp(notion,'Z') && strcmp(operation,'Inverse') && strcmp(calcul,'polesZeros')
+    lines={'Séparer les racines par des virgules, répéter les racines multiples.'; ...
+        'Ex. 0,0 ou 2+2i,2-2i ; sqrt(2)/2+1i*sqrt(2)/2.'; ...
+        'Gain : vide = G symbolique. Cocher les résultats voulus.'; ...
+        'RdC min/max : rayons des pôles ; Fe facultative (points en Hz si fourni).'};
+    return
+end
 lines={};
 if strcmp(notion,'Fourier')
     switch operation

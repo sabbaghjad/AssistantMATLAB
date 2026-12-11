@@ -9,6 +9,25 @@ notch=z && frequence && strcmp(calcul,'coupeBande');
 response=ismember(operation,{'Réponse à une entrée','Réponse à l’échelon'});
 difference=strcmp(operation,'Équation aux différences');
 edo=strcmp(operation,'Équation différentielle');
+if z && inverse && strcmp(calcul,'polesZeros')
+    add('poles','Pôles (liste)','text',false,'0,0 ou 2+2i,2-2i');
+    add('zeros','Zéros (liste)','text',false,'1i,-1i');
+    add('gain','Gain G (vide = symbolique)','text',false,'G');
+    add('support','Support','support',false,'');
+    add('stabilite','Stabilité','stability',false,'');
+    add('result_analyse','RdC, stabilité, support et FIR/IIR','check',false,'');
+    add('result_transfert','Fonction de transfert','check',false,'');
+    add('result_carte','Diagramme pôles-zéros','check',false,'');
+    add('result_frequence','Réponse fréquentielle (module et phase)','check',false,'');
+    add('result_impulsion','Réponse impulsionnelle','check',false,'');
+    add('result_difference','Équation aux différences','check',false,'');
+    add('rocMin','RdC minimale','text',true,'');
+    add('rocMax','RdC maximale','text',true,'');
+    add('Fe','Fréquence d’échantillonnage (Hz)','text',true,'120');
+    add('points','Points (rad/éch. ou Hz avec Fe)','text',true,'0,pi/2,pi');
+    add('condition','Condition sur les paramètres','text',true,'abs(a)<1');
+    return
+end
 if fourier
     if direct
         add('reference','Signal / spectre de référence','text',false,'X(omega)=… ou x(t)=…');

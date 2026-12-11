@@ -147,6 +147,14 @@ Choisis **Réponse impulsionnelle** pour étudier un système à partir de H(z),
 | `condition=abs(a)<1` | Hypothèse de l’énoncé. Répéter `condition=` au besoin. |
 | `intervalle=-5,12` | Bornes du tracé en indices n. |
 
+## Z → Inverse → Analyser pôles et zéros
+
+- Pôles et zéros : listes séparées par des virgules, répétées selon la multiplicité. Ex. `0,0`, `2+2i,2-2i`, `1i,-1i`, `sqrt(2)/2+1i*sqrt(2)/2`. Une liste vide signifie aucun pôle ou zéro.
+- Gain G : valeur exacte ou symbolique ; vide pour conserver G (cas générique non nul).
+- Support et stabilité : facultatifs. Les bornes minimale et maximale de la RdC sont les modules des pôles ; laisser vide pour énumérer les régions compatibles. Préciser les conditions si l’ordre des rayons symboliques est indéterminé.
+- Cocher les résultats souhaités : RdC/classification (par défaut), transfert, carte, réponse fréquentielle, réponse impulsionnelle, équation aux différences. Fe est facultative ; sans Fe, les points sont en rad/échantillon, sinon en Hz.
+- Exemple TP5 5.24 / révision 8 : pôles `0,0`, zéros `1i,-1i`, gain `3`. Points `0,pi/2,pi` sans Fe. Cocher transfert et réponse fréquentielle pour la substitution directe, le module et la phase aux points choisis. La relation Fe/f₀ est indiquée pour les zéros sur le cercle unité si Fe n’est pas connue.
+
 ## Z → Fonction de transfert
 
 | Avant le point-virgule | Après le point-virgule |

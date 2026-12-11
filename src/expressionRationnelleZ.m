@@ -7,7 +7,10 @@ for i=numel(first):-1:1
     digits=[parts{1} parts{2}];
     exponent=-numel(parts{2});
     if numel(parts)==3 && ~isempty(parts{3}), exponent=exponent+str2double(parts{3}(2:end)); end
-    raw=[raw(1:first(i)-1) '(' digits '*10^(' num2str(exponent) '))' raw(last(i)+1:end)];
+    suffix=raw(last(i)+1:end);
+    % La réécriture exacte de 0.5i donne (5*10^(-1))*1i.
+    if ~isempty(regexp(suffix,'^[ij]\>','once')), suffix=['*' suffix]; end
+    raw=[raw(1:first(i)-1) '(' digits '*10^(' num2str(exponent) '))' suffix];
 end
 raw=regexprep(raw,'\<[ij]\>','1i');
 expression=str2sym(raw);

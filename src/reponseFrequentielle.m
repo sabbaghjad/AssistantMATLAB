@@ -1,6 +1,8 @@
-function S=reponseFrequentielle(input,notion,draw,notch)
+function S=reponseFrequentielle(input,notion,draw,notch,geometry,knownRoots)
 % Réponse fréquentielle dans les conventions du cours.
 if nargin<4, notch=false; end
+if nargin<5, geometry=false; end
+if nargin<6, knownRoots={}; end
 [raw,info,points,Fe,formal,f0]=lireSaisie(input,notion,notch);
 w=sym('omega','real'); j=sym(1i);
 if strcmp(notion,'Fourier')
@@ -8,6 +10,7 @@ if strcmp(notion,'Fourier')
     return
 end
 discrete=strcmp(notion,'Z');
+compact=discrete && ~notch;
 if discrete
     v=sym('z'); axisValue=sym(1); left=sym(0); locus=exp(j*w);
     domainLabel='z'; substitution='z=e^{j\Omega}'; criterion='r_{\min}<1<r_{\max}';
@@ -24,7 +27,8 @@ else
     assert(~contains(raw,';'),'Indiquer une fonction de transfert suivie des options.');
     raw=regexprep(raw,'^H\([sz]\)\s*=\s*','');
     if discrete, raw=regexprep(raw,'\<q\>','(1/z)'); end
-    H=simplifyFraction(expressionSpectrale(raw,v,info.parameters,domainLabel));
+    if numel(knownRoots)>=3, H=knownRoots{3};
+    else, H=simplifyFraction(expressionSpectrale(raw,v,info.parameters,domainLabel)); end
     assert(isscalar(H),'Indiquer une fonction de transfert scalaire.');
     parameters=setdiff(symvar(H),v);
     conditions=cell(size(info.conditions));
@@ -38,7 +42,8 @@ else
     for k=1:numel(conditions)
         assumeAlso(conditions{k});
     end
-    [R,zeroMultiplicity]=racinesLaplace(H,v,false);
+    if isempty(knownRoots), [R,zeroMultiplicity]=racinesLaplace(H,v,false);
+    else, R=knownRoots{1}; zeroMultiplicity=knownRoots{2}; end
     assert(R.rational,'Indiquer une fonction de transfert rationnelle.');
     if discrete
         delay=sym('q');
@@ -53,7 +58,9 @@ S=struct('rows',{{}},'answers',{{}},'copy','','plots',{{}},'status',branch.statu
     'values',sym([]),'frequencies',sym([]),'response',sym([]),'bounds',branch.bounds);
 S.rows=[designRows {{'title','Fonction de transfert réduite'},{'eq',textH}, ...
     {'title','Région de convergence'},{'eq',criterion},{'text',branch.message}}];
-if ~isempty(branch.bounds)
+if compact && branch.status==1
+    S.rows=S.rows(1:numel(designRows)+2);
+elseif ~isempty(branch.bounds)
     [lo,roundedLo]=latexCalcul(branch.bounds(1));
     [hi,roundedHi]=latexCalcul(branch.bounds(2));
     if roundedLo, lo=latex(branch.bounds(1)); end
@@ -69,10 +76,27 @@ if branch.status~=1
     S.rows{end+1}={'text','Évaluation algébrique formelle. La convergence de la transformée n’est pas établie pour la réalisation retenue.'};
 end
 F=subs(H,v,locus);
-formula=[freqName '=' latexCalcul(F)];
+if compact
+    % Réutiliser la forme développée en z^-1 déjà affichée.
+    % Chaque puissance devient directement une exponentielle, sans facteur superflu.
+    formula=[freqName '=' exponentiellesZ(textH(6:end))];
+else
+    formula=[freqName '=' latexCalcul(F)];
+end
 S.response=F;
-S.rows=[S.rows etapeCalcul('Évaluation sur le lieu fréquentiel',{substitution},{},{formula})];
+if compact
+    S.rows=[S.rows {{'eq',substitution},{'eq',formula}}];
+else
+    S.rows=[S.rows etapeCalcul('Évaluation sur le lieu fréquentiel',{substitution},{},{formula})];
+end
 S.answers={formula};
+if geometry && discrete && ~compact
+    S.magnitude=abs(F); S.phase=angle(F);
+    expressions={['|H(e^{j\Omega})|=' latexCalcul(S.magnitude)], ...
+        ['\arg H(e^{j\Omega})=' latexCalcul(S.phase) '\quad(\mathrm{rad})']};
+    S.answers=[S.answers expressions];
+    S.rows=[S.rows cellfun(@(e) {'eq',e},expressions,'UniformOutput',false)];
+end
 if branch.status~=1, S.answers{end+1}='\text{Évaluation algébrique formelle}'; end
 S.copy=[freqName '=' char(F)];
 if notch
@@ -85,7 +109,8 @@ if ~isempty(Fe)
     xLabel='f (Hz)';
     S.rows{end+1}={'eq','\Omega=2\pi f/F_e'};
 end
-if discrete
+if discrete && isempty(points), points=[0 sym(pi)/2 sym(pi)]/conversion; end
+if discrete && ~compact
     S.rows=[S.rows etapeCalcul('Lecture géométrique', ...
         {'|H(e^{j\Omega})|=|K|\frac{\prod_i|e^{j\Omega}-z_i|}{\prod_i|e^{j\Omega}-p_i|}'},{},{})];
     if isempty(points), points=[0 sym(pi)/2 sym(pi)]/conversion; end
@@ -106,6 +131,7 @@ if ~isempty(points)
     [N,D]=numden(H);
     S.rows{end+1}={'title','Valeurs aux fréquences choisies'};
     S.frequencies=points;
+    if geometry && discrete, S.evaluationPoints=exp(j*conversion*points); end
     S.values=sym(nan(size(points)));
     for k=1:numel(points)
         if notch && isAlways(abs(points(k))==f0,'Unknown','false')
@@ -119,7 +145,38 @@ if ~isempty(points)
             end
             value=simplify(subs(N,v,where)/valDen);
         end
+        if geometry && discrete && ~compact && ~isequal(H,sym(0))
+            point=where;
+            dz=repeatRoots(R.zeros,zeroMultiplicity); dp=repeatRoots(R.poles,R.multiplicity);
+            if ~isempty(dz), dz=point-dz; end
+            if ~isempty(dp), dp=point-dp; end
+            S.rows{end+1}={'eq',['\Omega=' latexCalcul(conversion*points(k)) ',\quad z_0=e^{j\Omega}=' latexCalcul(point)]};
+            for m=1:numel(dz)
+                S.rows{end+1}={'eq',[sprintf('v_{z,%d}=',m) latexCalcul(dz(m)) ',\quad d=' latexCalcul(abs(dz(m))) ',\quad \theta=' angleGeometrie(dz(m))]};
+            end
+            for m=1:numel(dp)
+                S.rows{end+1}={'eq',[sprintf('v_{p,%d}=',m) latexCalcul(dp(m)) ',\quad d=' latexCalcul(abs(dp(m))) ',\quad \theta=' angleGeometrie(dp(m))]};
+            end
+            S.rows{end+1}={'eq',['|H|=|K|\frac{\prod d_z}{\prod d_p}=' latexCalcul(abs(K)) '\frac{' latexCalcul(prod([sym(1) abs(dz)])) '}{' latexCalcul(prod([sym(1) abs(dp)])) '}=' latexCalcul(abs(value))]};
+            if ~isAlways(value==0,'Unknown','false')
+                S.rows{end+1}={'eq',['\angle H=\arg K+\sum\theta_z-\sum\theta_p=' latexCalcul((angle(K)+sum([sym(0) angle(dz)])-sum([sym(0) angle(dp)]))*180/sym(pi)) '^\circ\pmod{360^\circ}']};
+            else
+                S.rows{end+1}={'text','Phase indéfinie au zéro de transmission.'};
+            end
+        end
         S.values(k)=value;
+        if compact
+            variable='\Omega'; if ~isempty(Fe), variable='f'; end
+            at=[variable '=' latexCalcul(points(k)) ':\quad '];
+            S.rows{end+1}={'eq',[at '|H|=' latexCalcul(abs(value))]};
+            if isAlways(value==0,'Unknown','false')
+                phaseText='\mathrm{indefinie}';
+            else
+                phaseText=[latexCalcul(angle(value)*180/sym(pi)) '^\circ'];
+            end
+            S.rows{end+1}={'eq',[at '\angle H=' phaseText]};
+            continue
+        end
         angleText='';
         if isAlways(value~=0,'Unknown','false')
             angleText=[',\quad \angle H=' latexCalcul(angle(value)*180/sym(pi)) '^\circ'];
@@ -449,5 +506,19 @@ function restaurer(variables,original)
 for k=1:numel(variables)
     assume(variables(k),'clear');
     if ~isempty(original{k}), assumeAlso(original{k}); end
+end
+end
+
+function t=angleGeometrie(v)
+if isAlways(v==0,'Unknown','false'), t='\mathrm{indefinie}'; else, t=[latexCalcul(angle(v)*180/sym(pi)) '^\circ']; end
+end
+
+function text=exponentiellesZ(text)
+% Remplacer uniquement les puissances produites par fractionZParPuissances.
+[first,last,tokens]=regexp(text,'z\^\{(-?\d+)\}','start','end','tokens');
+for k=numel(first):-1:1
+    n=str2double(tokens{k}{1});
+    if n==-1, coeff='-'; elseif n==1, coeff=''; else, coeff=num2str(n); end
+    text=[text(1:first(k)-1) 'e^{' coeff 'j\Omega}' text(last(k)+1:end)];
 end
 end

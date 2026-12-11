@@ -37,6 +37,10 @@ La couche `champsSaisie.m` décrit les contrôles par opération et `saisieStruc
 
 ## Optimisations et choix techniques
 
+### Analyse Z depuis les pôles et zéros
+
+`analysePolesZerosZ` reçoit les racines exactes depuis Z → Inverse, annule les paires identiques, détermine les frontières par les modules des pôles réduits et les extrémités par l’origine et les degrés. Le cercle unité est testé strictement entre les bornes. Les racines fournies sont réutilisées dans la réponse fréquentielle ; sa démarche Z d’analyse est concise (transfert, substitution, module et phase par point) ; l’inverse n’est appelé que pour h[n], avec les branches demandées. Le tracé est différé et aucune conception de filtre n’est modifiée. Validation ciblée MATLAB en attente (5202).
+
 ### Tranche 1 et compléments Z
 
 - `reponseFrequentielle` contrôle l’inclusion du cercle unité ou de l’axe imaginaire avant d’interpréter la substitution. Le mode `formelle` l’identifie comme une évaluation algébrique hors RdC. Les points choisis sont évalués symboliquement, et les courbes utilisent les facteurs et multiplicités déjà calculés. `spectreReponse` déduit la réponse d’une équation LTI ou utilise la réponse donnée, puis applique le produit aux courbes et pondère chaque Dirac à sa fréquence.

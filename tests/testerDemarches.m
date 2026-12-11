@@ -12,7 +12,7 @@ end
 fig=AssistantMATLAB; cleanup=onCleanup(@() delete(fig));
 mode=findall(fig,'Type','uidropdown','Value','Fourier');
 op=findall(fig,'Type','uidropdown','Value','Directe');
-box=findall(fig,'Type','uieditfield','Visible','on');
+box=findall(fig,'Tag','equationSignal');
 run=findall(fig,'Tag','resoudre');
 for input={'h(t)@x(t)','rect(t,2)@trian(t-1,4)','x(t)@x(t); X(w)=3/(2+1i*w)'}
     box.Value=input{1}; run.ButtonPushedFcn(run,[]);

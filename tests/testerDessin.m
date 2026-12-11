@@ -17,7 +17,7 @@ add.ButtonPushedFcn(add,[]);
 entry=findall(editor,'Tag','expressionDessinee');
 assert(contains(entry.Value,'rect') && contains(entry.Value,'trian'));
 solve=findall(editor,'Text','Résoudre'); solve.ButtonPushedFcn(solve,[]);
-box=findall(fig,'Type','uieditfield','Visible','on');
+box=findall(fig,'Tag','equationSignal');
 base=box.Value;
 [~,~,original]=fourierSignalDessine(base);
 assert(abs(original.X(original.w==0)+1)<1e-12);

@@ -4,7 +4,7 @@ La refonte utilise `uifigure`, `uigridlayout`, `uitabgroup` et `uiaxes`. Le code
 
 ## Utilisation
 
-- Le panneau **Configuration** contient la notion, l’opération, l’expression, les options de tracé et l’aide-mémoire. Le champ accepte la syntaxe de [Catalogue_Saisie.md](Catalogue_Saisie.md). L’aide peut être masquée ou rouverte indépendamment du panneau, et reprend la totalité du texte correspondant à l’opération.
+- Le panneau **Configuration** contient la notion, l’opération, l’expression, les options de tracé et l’aide-mémoire. Le champ principal reçoit l’expression seule. Les champs contextuels reçoivent les options. Le [catalogue historique](Catalogue_Saisie.md) reste disponible pour les anciennes saisies et substitutions. L’aide peut être masquée ou rouverte indépendamment du panneau, et reprend la totalité du texte correspondant à l’opération.
 - **Résoudre** calcule et affiche la réponse, la démarche ou le graphique approprié. Le bouton **Copier** reprend la même expression réutilisable et conserve la sélection d’une région quand le résultat a plusieurs branches.
 - **Replier la saisie** dans la barre du haut libère la largeur. **Afficher la saisie** restaure le panneau avec son contenu. À faible largeur, les marges diminuent et le contexte redondant en tête disparaît. La démarche, les réponses longues et le panneau de configuration peuvent défiler.
 - Les onglets de tracé conservent leurs noms par domaine, les sélecteurs de branche et de composante ainsi que les cartes et les schémas. Les axes de spectre restent différés tant que le parcours ne les réclame pas.
@@ -52,3 +52,8 @@ Mesures sur le poste de bureau Ryzen 7 5700X3D sous R2026a Update 5. La référe
 | Z inverse | 607 | 613 | +0,9 % |
 
 Les écarts de résolution vont de quelques millisecondes à 39 ms. Le scénario fenêtres Fourier avec tracé présente la plus forte hausse relative, environ 12 ms. Le test ciblé couvre quatre résolutions. La variabilité entre sessions reste observable, notamment pour les résolutions Fourier directe et Z. Les résultats bruts sont dans les dossiers locaux `output/refonte-ui/avant`, `avant2` et `apres`. Les captures sont disponibles aux mêmes emplacements.
+
+
+## Saisie structurée
+
+Panneau contextuel sous l’expression, paramètres avancés repliables, bouton de répartition et exemple complet. Les champs facultatifs sont vides. La composition se fait au clic Résoudre. Validation MATLAB en attente.

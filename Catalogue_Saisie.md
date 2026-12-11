@@ -1,5 +1,18 @@
 # Catalogue de saisie
 
+## Interface de saisie structurée
+
+Le champ **Expression mathématique** contient le signal, le spectre, la fraction ou l’équation. Les champs en dessous dépendent de la notion, de l’opération et du calcul. Complète seulement les données de l’énoncé. **Paramètres avancés** donne accès aux options secondaires, dont les bornes de RdC. L’aide contextuelle de l’application explique les champs sans syntaxe à points-virgules. Le présent catalogue reste une référence pour les expressions et la compatibilité historique. Les champs facultatifs sont vides par défaut. **Exemple** charge une saisie complète.
+
+- Une condition, une affectation ou une valeur initiale par ligne dans les champs à plusieurs lignes (ex. `a>0`, `a=1/2`, `y[-1]=0`). Les fractions et les expressions symboliques restent du texte.
+- Le support et la stabilité BIBO sont deux indications indépendantes. Les bornes de RdC de l’entrée X(s) sont distinctes de celles du système H(s).
+- En Fourier directe, T est la période mathématique, tandis que le nombre de périodes et les indices de copies concernent le tracé. Les trois coefficients a, b, c représentent a·x(b·t+c).
+- En réponse fréquentielle Z, Fe est en Hz ; les points et l’intervalle sont en rad/échantillon sans Fe, en Hz avec Fe. En Laplace et Fourier, les pulsations sont en rad/s.
+- Les substitutions de paramètres restent disponibles uniquement dans la syntaxe historique : `param=` pour le calcul, `trace=` pour le tracé, et affectation simple en Fourier directe. Il n’y a plus de champs dédiés.
+- Les conditions initiales, les entrées et les sorties imposées sont séparées selon le mode de résolution. Si le moteur exige une excitation directement dans la récurrence, écris-la dans son membre droit.
+
+**Ancienne syntaxe :** les tableaux ci-dessous restent la référence exacte des moteurs. Tu peux toujours coller une expression complète utilisant des points-virgules dans le champ principal. Avec **Répartir la saisie**, les options reconnues sont transférées dans les champs. Une option non répartissable ou un doublon déclenche un message. Si des champs sont déjà remplis, répartis d’abord la saisie historique ou vide les champs avant de résoudre.
+
 ## Rectangles et triangles
 
 Le premier argument reprend ce qui est entre parenthèses. Le deuxième reprend l’indice, qui donne la largeur totale. Les crochets entourent les indices composés.

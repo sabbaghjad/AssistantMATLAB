@@ -40,8 +40,8 @@ function figureUI = Version2
         'Padding',[14 12 14 10],'BackgroundColor',palette.paper);
     uilabel(config,'Text','Configuration','FontName',palette.font,'FontSize',18, ...
         'FontWeight','bold','FontColor',palette.ink);
-    left=uigridlayout(config,[14 1],'BackgroundColor',palette.paper);
-    left.RowHeight={18,32,18,32,0,20,43,32,29,0,41,26,27,'1x'};
+    left=uigridlayout(config,[15 1],'BackgroundColor',palette.paper);
+    left.RowHeight={18,32,18,32,0,20,43,0,32,29,0,41,26,27,'1x'};
     left.Padding=[0 2 0 1];
     left.Scrollable='on';
     left.RowSpacing=5;
@@ -61,6 +61,11 @@ function figureUI = Version2
     expressionLabel=fieldLabel(left,'Expression mathématique');
     equationBox = uieditfield(left,'text','Tag','equationSignal','FontName',palette.mono,'FontSize',14, ...
         'BackgroundColor',palette.soft,'FontColor',palette.ink);
+    optionGrid=uigridlayout(left,[1 1],'Padding',[0 0 0 0],'RowSpacing',0, ...
+        'BackgroundColor',palette.paper,'Tag','champsSaisie');
+    optionGrid.Layout.Row=8;
+    fields=struct([]); controls={}; optionLabels={}; advancedButton=[]; importButton=[];
+    advancedOpen=false; historiqueExemple=''; affineControls={};
     lastDrawn='';
     taskKey={};
     suggestion='';
@@ -87,13 +92,17 @@ function figureUI = Version2
     toggle.FontName=palette.font;
     toggle.BackgroundColor=palette.headerButton;
     toggle.FontColor=[1 1 1];
-    foot=uilabel(left,'Text','Ex. ; T=11; nb=3; n=-1,0,1', ...
+    foot=uilabel(left,'Text','', ...
         'FontSize',11,'FontColor',[0.38 0.44 0.53]);
     foot.WordWrap='on';
     helpButton=uibutton(left,'Text','▾  Aide-mémoire de saisie','Tag','toggleAide', ...
         'HorizontalAlignment','left','ButtonPushedFcn',@toggleHelp);
     syntaxHelp=uitextarea(left,'Tag','aideSaisie','Editable','off','FontName',palette.mono, ...
         'FontSize',12,'BackgroundColor',palette.soft,'FontColor',palette.ink);
+    % Positions explicites : ne pas dépendre du placement automatique.
+    equationBox.Layout.Row=7; sketch.Layout.Row=9; drawBox.Layout.Row=10;
+    formGrid.Layout.Row=11; solveButton.Layout.Row=12; foot.Layout.Row=13;
+    helpButton.Layout.Row=14; syntaxHelp.Layout.Row=15;
     for control=[modeBox operationBox interpretationBox]
         control.FontName=palette.font;
         control.FontSize=13;
@@ -168,7 +177,7 @@ function figureUI = Version2
     updateHints([],[]);
     writeRows({{'title','Première résolution'}, ...
         {'text','Choisissez une notion et une opération, puis saisissez une expression.'}, ...
-        {'text','Séparez les données de l’énoncé par un point-virgule. L’aide-mémoire donne les exemples adaptés à l’opération.'}});
+        {'text','Complétez les champs proposés. Le bouton Répartir la saisie accepte aussi les anciennes expressions à points-virgules.'}});
     answer.Text={'Prêt à résoudre'; 'Modifiez l’exemple dans le panneau de gauche, puis cliquez sur Résoudre.'};
     answer.FontSize=19;
     copyButton.Enable='off';
@@ -264,8 +273,8 @@ function figureUI = Version2
             interpretationBox.Value='impulsion';
         end
         formGrid.Visible=filterTask; drawBox.Visible=~filterTask;
-        left.RowHeight{10}=0; left.RowHeight{9}=37;
-        if filterTask, left.RowHeight{10}=58; left.RowHeight{9}=0; end
+        left.RowHeight{11}=0; left.RowHeight{10}=37;
+        if filterTask, left.RowHeight{11}=58; left.RowHeight{10}=0; end
         zPlot=[]; laplacePlot=[]; schemaRoc=[]; schemaRocCache={};
         if ~isempty(rocTab)
             rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
@@ -322,8 +331,8 @@ function figureUI = Version2
         end
         active=strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe');
         sketch.Visible=active;
-        left.RowHeight{8}=0;
-        if active, left.RowHeight{8}=32; end
+        left.RowHeight{9}=0;
+        if active, left.RowHeight{9}=32; end
         if active
             suggestion='-rect(t+3.5,3)+trian(t-1,4)';
         end
@@ -343,22 +352,30 @@ function figureUI = Version2
         if schemaTask, suggestion=''; end
         equationBox.Value=suggestion;
         if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe')
-            foot.Text='Ex. ; T=11; nb=3; n=-1,0,1';
+            foot.Text='Période et indices : champs dédiés.';
         elseif strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Échantillonnage')
-            foot.Text='Ex. ; omegae=4';
+            foot.Text='Pulsation d’échantillonnage : champ dédié.';
         elseif zTransform
             updateStepHint([],[]);
         else
             foot.Text='';
         end
         resizeHint();
-        syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value);
+        syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value,interpretationBox.Value);
         lastDrawn='';
         if schemaTask || leavingSchema, configurerSchema(); end
+        configurerSaisie();
+        if ~schemaTask, exempleSaisie(); end
     end
 
     function updateStepHint(~,~)
-        if ~strcmp(modeBox.Value,'Z'), return; end
+        if ~strcmp(modeBox.Value,'Z')
+            if strcmp(operationBox.Value,'Énergie') && strcmp(interpretationBox.Value,'bande')
+                equationBox.Value='20*exp(-2*t)*u(t); bandes=0,2*sqrt(3); miroir=oui; facteur=40';
+            elseif strcmp(operationBox.Value,'Énergie'), equationBox.Value=suggestion; end
+            configurerSaisie(); exempleSaisie();
+            syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value,interpretationBox.Value); return
+        end
         foot.Text='';
         if strcmp(operationBox.Value,'Réponse fréquentielle')
             if strcmp(interpretationBox.Value,'coupeBande')
@@ -371,7 +388,7 @@ function figureUI = Version2
             switch interpretationBox.Value
                 case 'conversion'
                     equationBox.Value='y[n]=x[n]+y[n-2]/4';
-                    foot.Text='Saisir une récurrence ou H(z). Ajouter x[n]=… pour calculer y[n].';
+                    foot.Text='Saisir une récurrence ou H(z). Champ Entrée imposée : x[n] pour calculer y[n].';
                 case 'conditions'
                     equationBox.Value='y[n]=x[n]+y[n-2]/4; y[n]=(1/2)^n*u[n]; x[n]=0';
                     foot.Text='Indiquer la sortie imposée et l’entrée connue.';
@@ -385,14 +402,200 @@ function figureUI = Version2
             foot.Text='Donne H(z) ou une fraction seule. Si tu as déjà S(z), écris S(z)=…';
         end
         resizeHint();
+        configurerSaisie(); exempleSaisie();
+        syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value,interpretationBox.Value);
+    end
+
+    function configurerSaisie()
+        delete(optionGrid.Children);
+        fields=champsSaisie(modeBox.Value,operationBox.Value,interpretationBox.Value);
+        if ~strcmp(operationBox.Value,'Schéma fonctionnel')
+            expressionLabel.Text='Expression mathématique';
+            if strcmp(operationBox.Value,'Fonction de transfert'), expressionLabel.Text='Sortie Y(z) ou entrée X(z)'; end
+            if strcmp(operationBox.Value,'Réponse à une entrée'), expressionLabel.Text='Système H(s)'; end
+            if strcmp(operationBox.Value,'Réponse fréquentielle'), expressionLabel.Text='Système / fonction de transfert'; end
+            if ismember('f0',{fields.key}), expressionLabel.Text='Saisie historique (facultative)'; end
+        end
+        controls=cell(1,numel(fields)); optionLabels=controls; affineControls={};
+        advancedOpen=false; advancedButton=[]; importButton=[];
+        if isempty(fields), left.RowHeight{8}=0; return; end
+        row=1;
+        imports=uigridlayout(optionGrid,[1 2],'ColumnWidth',{'3x','1x'}, ...
+            'Padding',[0 0 0 0],'ColumnSpacing',3);
+        imports.Layout.Row=row; row=row+1;
+        importButton=uibutton(imports,'Text','Répartir la saisie','Tag','importSaisie', ...
+            'Tooltip','Colle une ancienne saisie puis clique ici pour remplir les champs.', ...
+            'ButtonPushedFcn',@importerSaisie);
+        uibutton(imports,'Text','Exemple','Tag','exempleSaisie', ...
+            'Tooltip','Remplacer les données actuelles par un exemple complet.', ...
+            'ButtonPushedFcn',@chargerExemple);
+        for j=1:numel(fields)
+            f=fields(j);
+            if f.advanced, continue; end
+            row=creerChamp(j,row);
+        end
+        if any([fields.advanced])
+            advancedButton=uibutton(optionGrid,'Text','▸ Paramètres avancés','Tag','toggleParametres', ...
+                'HorizontalAlignment','left','ButtonPushedFcn',@basculerAvances);
+            advancedButton.Layout.Row=row; row=row+1;
+            % Construire les options avancées seulement à leur ouverture.
+        end
+        optionGrid.RowHeight=repmat({24},1,row-1);
+        adapterHauteur();
+    end
+
+    function row=creerChamp(j,row)
+            f=fields(j);
+            if strcmp(f.kind,'check')
+                c=uicheckbox(optionGrid,'Text',f.label,'Value',false,'Tag',['saisie_' f.key]);
+                c.Layout.Row=row; row=row+1;
+            else
+                lab=fieldLabel(optionGrid,f.label); lab.FontSize=11;
+                lab.Layout.Row=row; row=row+1; optionLabels{j}=lab;
+                switch f.kind
+                    case 'support'
+                        items={'Non spécifié','Causal','Anticausal','Bilatéral'};
+                        data={'nonprecise','causal','anticausal','bilateral'};
+                        if strcmp(operationBox.Value,'Directe'), items=items(1:3); data=data(1:3); end
+                        c=uidropdown(optionGrid,'Items',items,'ItemsData',data,'Value','nonprecise');
+                    case 'stability'
+                        c=uidropdown(optionGrid,'Items',{'Non spécifiée','Stable','Instable'}, ...
+                            'ItemsData',{'nonprecise','stable','instable'},'Value','nonprecise');
+                    case 'mirror'
+                        c=uidropdown(optionGrid,'Items',{'Par défaut','Oui','Non'}, ...
+                            'ItemsData',{'nonprecise','oui','non'},'Value','nonprecise');
+                    case 'multi'
+                        c=uitextarea(optionGrid,'Value',{''},'Tooltip',f.hint);
+                    case 'affine'
+                        c=uigridlayout(optionGrid,[1 3],'Padding',[0 0 0 0],'ColumnSpacing',3);
+                        for k=1:3
+                            a={'a','b','c'};
+                            h=uieditfield(c,'text','Placeholder',a{k},'Tag',['saisie_affine_' a{k}]);
+                            h.Layout.Column=k; affineControls{k}=h;
+                        end
+                    otherwise
+                        c=uieditfield(optionGrid,'text','Placeholder',f.hint);
+                end
+                c.Layout.Row=row; row=row+1; c.Tag=['saisie_' f.key];
+            end
+            controls{j}=c;
+    end
+
+    function basculerAvances(~,~)
+        advancedOpen=~advancedOpen;
+        if advancedOpen, creerAvances(); end
+        if advancedOpen, advancedButton.Text='▾ Paramètres avancés';
+        else, advancedButton.Text='▸ Paramètres avancés'; end
+        adapterHauteur();
+    end
+
+    function creerAvances()
+        row=numel(optionGrid.RowHeight)+1;
+        for j=1:numel(fields)
+            if fields(j).advanced && isempty(controls{j}), row=creerChamp(j,row); end
+        end
+        optionGrid.RowHeight=repmat({24},1,row-1);
+    end
+
+    function adapterHauteur()
+        heights=repmat({24},1,numel(optionGrid.RowHeight));
+        for j=1:numel(fields)
+            visible=~fields(j).advanced || advancedOpen;
+            c=controls{j}; if isempty(c), continue; end
+            c.Visible=visible;
+            if ~isempty(optionLabels{j})
+                l=optionLabels{j}; l.Visible=visible; heights{l.Layout.Row}=17*visible;
+            end
+            h=28; if strcmp(fields(j).kind,'multi'), h=55; end
+            heights{c.Layout.Row}=h*visible;
+        end
+        optionGrid.RowHeight=heights;
+        left.RowHeight{8}=sum([heights{:}]);
+    end
+
+    function values=valeursSaisie()
+        values=repmat({''},1,numel(fields));
+        for j=1:numel(fields)
+            c=controls{j}; if isempty(c), continue; end
+            switch fields(j).kind
+                case 'check'
+                    if c.Value, values{j}=fields(j).key; end
+                case 'multi'
+                    values{j}=strtrim(strjoin(cellstr(string(c.Value)),newline));
+                case 'affine'
+                    vals=cellfun(@(h)h.Value,affineControls,'UniformOutput',false);
+                    if any(~cellfun(@isempty,vals)), values{j}=strjoin(vals,','); end
+                otherwise
+                    values{j}=strtrim(c.Value);
+                    if strcmp(values{j},'nonprecise'), values{j}=''; end
+            end
+        end
+    end
+
+    function exempleSaisie()
+        if isempty(fields), return; end
+        % Les exemples sont répartis uniquement sur demande : les options
+        % facultatives restent vides et les anciens scripts peuvent coller
+        % directement une expression complète.
+        original=equationBox.Value; historiqueExemple=original;
+        if ismember('f0',{fields.key}), equationBox.Value='';
+        else
+            parts=strsplit(original,';'); equationBox.Value=strtrim(parts{1});
+        end
+        equationBox.Tooltip='Saisir l’expression seule. Exemple remplit les champs.';
+    end
+
+    function chargerExemple(~,~)
+        appliquerImport(historiqueExemple,repmat({''},1,numel(fields)));
+    end
+
+    function importerSaisie(~,~)
+        appliquerImport(equationBox.Value,valeursSaisie());
+    end
+
+    function appliquerImport(source,existing)
+        try
+            [expr,values]=saisieStructuree('import',source,fields,existing);
+            % Vérifier la composition avant de modifier les contrôles.
+            saisieStructuree('compose',expr,fields,values);
+            creerAvances();
+            for j=1:numel(fields)
+                c=controls{j}; value=values{j};
+                switch fields(j).kind
+                    case 'check', c.Value=~isempty(value);
+                    case 'multi', c.Value=cellstr(splitlines(string(value)));
+                    case 'affine'
+                        vals={'','',''}; names={'a','b','c'};
+                        if ~isempty(value), vals=strsplit(value,','); end
+                        for k=1:3, affineControls{k}.Value=vals{k}; end
+                    case 'support'
+                        if isempty(value), value='nonprecise'; end
+                        if ~ismember(value,c.ItemsData)
+                            if ismember(value,{'n>=0','t>=0','causale'}), value='causal';
+                            elseif ismember(value,{'n<0','t<=0','n<=-1','anticausale'}), value='anticausal';
+                            elseif ismember(value,{'bilatéral','bilatérale','bilaterale'}), value='bilateral'; end
+                        end
+                        c.Value=value;
+                    case {'stability','mirror'}
+                        if isempty(value), value='nonprecise'; end
+                        c.Value=value;
+                    otherwise, c.Value=value;
+                end
+            end
+            equationBox.Value=expr; advancedOpen=true;
+            if ~isempty(advancedButton), advancedButton.Text='▾ Paramètres avancés'; end
+            adapterHauteur();
+        catch err
+            uialert(figureUI,err.message,'Saisie à vérifier');
+        end
     end
 
     function resizeHint
         foot.Visible=~isempty(foot.Text);
         if foot.Visible
-            left.RowHeight{12}=26;
+            left.RowHeight{13}=26;
         else
-            left.RowHeight{12}=0;
+            left.RowHeight{13}=0;
         end
     end
 
@@ -444,11 +647,11 @@ function figureUI = Version2
 
     function resizeHelp
         if ~syntaxHelp.Visible
-            left.RowHeight{14}=0;
-        elseif figureUI.Position(4)<650
-            left.RowHeight{14}=112;
+            left.RowHeight{15}=0;
         else
-            left.RowHeight{14}='1x';
+            % La zone est défilable : réserver une hauteur lisible même
+            % lorsque les champs structurés occupent tout le panneau.
+            left.RowHeight{15}=112;
         end
     end
 
@@ -476,7 +679,7 @@ function figureUI = Version2
         if isempty(schemaOptions)
             schemaOptions=uigridlayout(left,[5 1],'Padding',[0 0 0 0], ...
                 'RowSpacing',1,'BackgroundColor',palette.paper,'Tag','choixSchema');
-            schemaOptions.Layout.Row=10;
+            schemaOptions.Layout.Row=11;
             for j=1:numel(schemaNames)
                 schemaChecks(j)=uicheckbox(schemaOptions,'Text',schemaNames{j},'Value',j==1, ...
                     'Tag',['schema_' schemaKeys{j}],'ValueChangedFcn',@(~,~) configurerSchema());
@@ -489,13 +692,13 @@ function figureUI = Version2
         if disc, schemaOptions.RowHeight(4:5)={0,0}; end
         sketch.Text='Dessiner le schéma';
         drawBox.Text='Afficher les schémas équivalents';
-        sketch.Visible='on'; left.RowHeight{8}=32;
+        sketch.Visible='on'; left.RowHeight{9}=32;
         ready=~isempty(savedSchemas.(domain));
         schemaOptions.Visible=ready;
-        left.RowHeight{10}=0;
+        left.RowHeight{11}=0;
         if ready
             sketch.Text='Modifier le schéma';
-            left.RowHeight{10}=110-42*disc;
+            left.RowHeight{11}=110-42*disc;
             foot.Text='Schéma reçu. Coche les résultats souhaités.';
         else
             solveButton.Text='Ouvrir l’éditeur';
@@ -510,11 +713,7 @@ function figureUI = Version2
             foot.Text='Ex. k, sans valeur ni signe =. Vide si le schéma n’a qu’un symbole.';
         end
         left.RowHeight{6}=20*gain; left.RowHeight{7}=43*gain;
-        syntaxHelp.Value={'Relie une entrée X, une sortie Y et les blocs du système.', ...
-            'Une rétroaction négative se dessine avec un gain négatif dans la branche de retour.', ...
-            'Pour la stabilité, écris le nom du gain (ex. k), pas une valeur. Vide si un seul symbole.', ...
-            'Les intervalles donnent les valeurs du gain. Les bornes en Re(s) donnent la RdC.', ...
-            'Dans Pôles-zéros et RdC, choisis un cas pour voir un exemple numérique.'};
+        syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value,interpretationBox.Value);
         resizeHint();
     end
 
@@ -636,7 +835,7 @@ function figureUI = Version2
             cla(rocAx);
         end
         zReplies={}; copyBranch.Visible='off'; answerGrid.RowHeight{2}=0;
-        solvedInput=equationBox.Value;
+        solvedInput='';
         copyText=''; copyButton.Enable='off'; copyButton.Text='Copier';
         for ax=axesSpec
             if ~isempty(ax.Children), cla(ax); end
@@ -644,43 +843,44 @@ function figureUI = Version2
         if ~isempty(graphAx.Children), cla(graphAx); end
         xlim(graphAx,'auto');
         try
+            solvedInput=saisieStructuree('compose',equationBox.Value,fields,valeursSaisie());
             if strcmp(operationBox.Value,'Schéma fonctionnel')
                 solveSchema();
                 return
             end
             if strcmp(operationBox.Value,'Réponse fréquentielle')
                 notch=strcmp(modeBox.Value,'Z') && strcmp(interpretationBox.Value,'coupeBande');
-                S=reponseFrequentielle(equationBox.Value,modeBox.Value,drawBox.Value,notch);
+                S=reponseFrequentielle(solvedInput,modeBox.Value,drawBox.Value,notch);
                 tracerReponseFrequentielle(S.plots);
                 writeRows(S.rows); showAnswer(S.answers);
                 copyText=S.copy; tabs.SelectedTab=answerTab; return
             end
             if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Énergie') && ...
                     strcmp(interpretationBox.Value,'bande')
-                [R,formula,~,copyText,bandPlot]=fourierEnergie(equationBox.Value,'bande',{},drawBox.Value);
+                [R,formula,~,copyText,bandPlot]=fourierEnergie(solvedInput,'bande',{},drawBox.Value);
                 if ~isempty(bandPlot), tracerEnergieBande(bandPlot); end
                 writeRows(R); showAnswer({formula}); tabs.SelectedTab=answerTab; return
             end
             if strcmp(modeBox.Value,'Fourier') && ismember(operationBox.Value,{'Inverse','Énergie'}) && ...
-                    contains(equationBox.Value,';')
+                    contains(solvedInput,';')
                 error('Écris les valeurs directement dans la formule pour ce calcul.');
             end
             if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && ...
-                    ~isempty(regexp(equationBox.Value,';\s*(?:param|trace)\s*=','once'))
+                    ~isempty(regexp(solvedInput,';\s*(?:param|trace)\s*=','once'))
                 error('Indique les valeurs directement dans la formule ou avec une affectation comme ; a=2.');
             end
-            [raw,info]=optionsEnonce(equationBox.Value);
+            [raw,info]=optionsEnonce(solvedInput);
             if strcmp(modeBox.Value,'Z')
                 if strcmp(operationBox.Value,'Équation aux différences')
                     solver=@equationDifferencesZ;
                     goal=interpretationBox.Value;
                     if ~strcmp(goal,'excitation'), solver=@(input) conversionRecurrenceZ(input,goal); end
-                    S=solver(equationBox.Value);
+                    S=solver(solvedInput);
                     if drawBox.Value && ~isempty(S.branches)
                         zPlot=S;
                         if ~isempty(info.plotValues)
                             try
-                                plotInput=strjoin([{equationBox.Value} strcat('param=',info.plotValues)],';');
+                                plotInput=strjoin([{solvedInput} strcat('param=',info.plotValues)],';');
                                 zPlot=solver(plotInput);
                             catch err
                                 S.rows{end+1}={'text',['Paramètres de tracé : ' err.message]};
@@ -698,16 +898,16 @@ function figureUI = Version2
                     return
                 end
                 if strcmp(operationBox.Value,'Fonction de transfert')
-                    solveTransferZ(equationBox.Value);
+                    solveTransferZ(solvedInput);
                     return
                 end
                 suiteType='impulsion';
                 if strcmp(operationBox.Value,'Inverse'), suiteType=interpretationBox.Value; end
-                S=transformeeZ(equationBox.Value,operationBox.Value,suiteType);
+                S=transformeeZ(solvedInput,operationBox.Value,suiteType);
                 if drawBox.Value
                     zPlot=S;
                     if ~isempty(info.plotValues)
-                        plotInput=strjoin([{equationBox.Value} strcat('param=',info.plotValues)],';');
+                        plotInput=strjoin([{solvedInput} strcat('param=',info.plotValues)],';');
                         try
                             zPlot=transformeeZ(plotInput,operationBox.Value,suiteType);
                         catch err
@@ -731,11 +931,11 @@ function figureUI = Version2
                 tabs.SelectedTab=answerTab; return
             end
             if strcmp(modeBox.Value,'Laplace')
-                S=transformeeLaplace(equationBox.Value,operationBox.Value);
+                S=transformeeLaplace(solvedInput,operationBox.Value);
                 if drawBox.Value
                     laplacePlot=S;
                     if ~isempty(info.plotValues)
-                        plotInput=strjoin([{equationBox.Value} strcat('param=',info.plotValues)],';');
+                        plotInput=strjoin([{solvedInput} strcat('param=',info.plotValues)],';');
                         try
                             numeric=transformeeLaplace(plotInput,operationBox.Value);
                             assert(numel(numeric.branches)==numel(S.branches), ...
@@ -1088,7 +1288,7 @@ function figureUI = Version2
         if ~isempty(blocksTab), delete(blocksTab); blocksTab=[]; end
         selected=formNames([formBoxes.Value]);
         assert(~isempty(selected),'Cocher au moins une forme de réalisation.');
-        [H,forms,formula]=realisationFiltreZ(equationBox.Value,selected);
+        [H,forms,formula]=realisationFiltreZ(solvedInput,selected);
         rows={{'text','Réalisation causale au repos initial.'}};
         blocksTab=uitab(tabs,'Title','Schémas en blocs');
         blockLayout=uigridlayout(blocksTab,[1 1]);

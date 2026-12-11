@@ -1,5 +1,14 @@
 # Historique d’AssistantMATLAB
 
+## Refonte de la saisie — en cours de validation
+
+- Aide contextuelle adaptée aux champs et au mode de calcul, sans exemples de paramètres à points-virgules. Catalogue conservé comme référence de compatibilité.
+
+- Simplification demandée : suppression des trois champs de valeurs de paramètres (syntaxe historique conservée), libellés rocMin/rocMax explicites et clarification du calcul formel.
+
+- Champs contextuels, paramètres avancés, import de l’ancienne syntaxe et composition de la chaîne historique avant résolution. Les moteurs et démarches ne sont pas modifiés.
+- Tests ciblés ajoutés dans `tests/testerSaisieStructuree.m`. Les 14 scénarios, la saisie et l’ergonomie ont été validés depuis PowerShell. Mesures ABBA : navigation +150 %, Fourier directe +18 %. Création différée des contrôles avancés et réutilisation des poignées de saisie affine ajoutées ; nouvelle mesure requise.
+
 ## 10 décembre 2026 — Tranche 2 validée
 
 - **Laplace et Z → Schéma fonctionnel** ouvre l’éditeur à la demande. La palette permet de déposer les blocs, de relier leurs ports et de modifier leur orientation. Le routage orthogonal, les jonctions et l’historique des modifications restent dans l’éditeur.

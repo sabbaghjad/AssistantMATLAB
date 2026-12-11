@@ -77,9 +77,9 @@ for k=1:size(scenarios,1)
         mode.Value=domain; mode.ValueChangedFcn(mode,[]);
     end
     op.Value=operation; op.ValueChangedFcn(op,[]);
-    if strcmp(domain,'Z'), assert(strcmp(input.Value,discrete)); end
+    if strcmp(domain,'Z'), assert(strcmp(input.Value,extractBefore(discrete,';'))); end
     if strcmp(operation,'Énergie')
-        control=findall(fig,'Tag','zInterpretation'); control.Value='bande';
+        control=findall(fig,'Tag','zInterpretation'); control.Value='bande'; control.ValueChangedFcn(control,[]);
     end
     input.Value=expression; button.ButtonPushedFcn(button,[]); drawnow;
     labels=findall(fig,'Type','uilabel');
@@ -91,10 +91,13 @@ mode.Value='Z'; mode.ValueChangedFcn(mode,[]);
 op.Value='Réponse fréquentielle'; op.ValueChangedFcn(op,[]);
 control=findall(fig,'Tag','zInterpretation');
 control.Value='coupeBande'; control.ValueChangedFcn(control,[]);
-assert(strcmp(input.Value,'Fe=480; f0=60'));
+assert(isempty(input.Value));
+example=findall(fig,'Tag','exempleSaisie'); example.ButtonPushedFcn(example,[]);
+assert(strcmp(findall(fig,'Tag','saisie_Fe').Value,'480'));
+assert(strcmp(findall(fig,'Tag','saisie_f0').Value,'60'));
 button.ButtonPushedFcn(button,[]); drawnow;
 answer=findall(fig,'Tag','resultatMathematique');
 assert(any(contains(answer.Text,'H(z)=1-\sqrt{2}z^{-1}+z^{-2}')));
 control.Value='analyse'; control.ValueChangedFcn(control,[]);
-assert(strcmp(input.Value,discrete));
+assert(strcmp(input.Value,extractBefore(discrete,';')));
 end

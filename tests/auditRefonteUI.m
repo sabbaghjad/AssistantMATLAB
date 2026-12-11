@@ -51,6 +51,17 @@ for k=1:size(cases,1)
         tabs.SelectedTab=selected('Pôles-zéros et ROC'); snap('z-carte');
     end
 end
+% Navigation seule : aucune résolution, mêmes transitions dans les deux versions.
+nav=zeros(7,1);
+for j=1:numel(nav)
+    t=tic;
+    mode.Value='Fourier'; mode.ValueChangedFcn(mode,[]);
+    op.Value='Directe'; op.ValueChangedFcn(op,[]); drawnow;
+    mode.Value='Z'; mode.ValueChangedFcn(mode,[]);
+    op.Value='Inverse'; op.ValueChangedFcn(op,[]); drawnow;
+    nav(j)=toc(t)/2;
+end
+names{end+1}='Navigation moyenne par transition'; values{end+1}=nav;
 T=table(string(names(:)),cellfun(@median,values(:)), ...
     cellfun(@(v) string(mat2str(v.',7)),values(:)), ...
     'VariableNames',{'Scenario','Secondes','Echantillons'});

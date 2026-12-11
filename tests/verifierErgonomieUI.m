@@ -29,8 +29,11 @@ for domain={'Fourier','Z','Laplace'}
     mode.Value=domain{1}; mode.ValueChangedFcn(mode,[]);
     for operation=reshape(cellstr(string(op.Items)),1,[])
         op.Value=operation{1}; op.ValueChangedFcn(op,[]);
-        expected=syntaxReminder(mode.Value,op.Value);
-        assert(isequal(string(helpText.Value(:)),string(expected(:))));
+        calcul=findall(fig,'Tag','zInterpretation');
+        expected=syntaxReminder(mode.Value,op.Value,calcul.Value);
+        assert(~any(contains(string(expected),';')),'Ancienne syntaxe dans l’aide.');
+        assert(isequal(string(helpText.Value(:)),string(expected(:))), ...
+            'Aide incohérente : %s / %s',mode.Value,op.Value);
     end
 end
 mode.Value='Z'; mode.ValueChangedFcn(mode,[]);

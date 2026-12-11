@@ -56,3 +56,9 @@ Le [prototype autonome](prototype_schemas/README.md) embarque un bundle minifié
 - Le solveur est vérifié sur les schémas du TP6 6.9 à 6.12 et sur l’écho du TP5 5.23. La réduction dispose d’un curseur avant/après. Le TP6 6.11 vérifie aussi l’ordre des étapes de l’équation différentielle. Reste à rejouer le dessin de ces exercices en conditions réelles sur les deux postes, réseau coupé.
 
 Documentation amont. [MATLAB uihtml](https://www.mathworks.com/help/matlab/ref/uihtml.html) · [maxGraph](https://maxgraph.github.io/maxGraph/docs/intro/) · [Licence maxGraph](https://github.com/maxGraph/maxGraph/blob/main/LICENSE) · [Glissement React Flow](https://reactflow.dev/examples/interaction/drag-and-drop) · [Licence React Flow](https://github.com/xyflow/xyflow) · [Drawflow](https://github.com/jerosoler/Drawflow) · [JointJS et licences](https://www.jointjs.com/license) · [Éditeur Simulink](https://www.mathworks.com/help/simulink/slref/librarybrowser.html)
+
+
+## Refonte de la saisie
+
+- Couche graphique et compatibilité historique ajoutées localement.
+- Validation MATLAB R2026a et vérification de l’ergonomie en attente avant publication. Les corrections Fourier, l’éditeur de pôles-zéros et les nouvelles fonctions de filtres restent hors périmètre.

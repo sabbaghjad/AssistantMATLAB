@@ -10,10 +10,12 @@ La refonte native est intégrée à `main`. La [documentation UI/UX](REFONTE_UI.
 
 ## Parcours et architecture
 
+La couche `champsSaisie.m` décrit les contrôles par opération et `saisieStructuree.m` compose ou répartit les chaînes historiques sans calcul symbolique. `Version2.m` collecte les valeurs au moment de résoudre. La validation MATLAB R2026a reste à effectuer.
+
 | Entrée ou ensemble | Rôle |
 |---|---|
 | `AssistantMATLAB.m`, `src/Version2.m` | Point d’entrée puis construction de la fenêtre native. Ajout de `src/` et `tests/` au chemin MATLAB. Le callback `solve` route l’opération et alimente Réponse, Démarche et les onglets graphiques. `updateHints` fournit les exemples et contrôles du mode. `showAnswer` et `copyAnswer` gèrent la réponse et la copie par branche. |
-| `optionsEnonce`, `parametresSignal`, `formeSignal`, `expressionRationnelleZ`, `expressionSpectrale`, `operandesConvolution` | Lecture des options, reconnaissance des formes, analyse rationnelle ou spectrale et séparation des opérandes. Voir `Catalogue_Saisie.md` et `syntaxReminder.m` pour les cas reconnus. |
+| `optionsEnonce`, `parametresSignal`, `formeSignal`, `expressionRationnelleZ`, `expressionSpectrale`, `operandesConvolution` | Lecture des options, reconnaissance des formes, analyse rationnelle ou spectrale et séparation des opérandes. Voir `syntaxReminder.m` pour l’aide des champs et `Catalogue_Saisie.md` pour les expressions et la syntaxe historique. |
 | `fourierProprietes`, `fourierFenetres`, `fourierCardinalDirect`, `fourierInverse` | Fourier directe et inverse. Reconnaissance de paires et application des propriétés, dont la linéarité, les décalages, l’échelle, la modulation et la dérivation selon la saisie. Gestion de fenêtres, sinus cardinaux, exponentielles et impulsions. |
 | `fourierConvolution`, `fourierModulation`, `fourierPeriodisation`, `fourierEnergie`, `densiteSpectrale`, `fourierEchantillonnage`, `echantillonnerSpectre`, `filtrerSpectreEchantillonne`, `comparerSpectres` | Opérations Fourier complémentaires, énergie de Parseval ou densité, replicas spectraux, restitution et comparaison. Plusieurs opérations sont reconnues dans l’expression sous Fourier directe. Les menus dédiés sont Directe, Inverse, Énergie, Échantillonnage et Comparer les spectres. |
 | `editeurSignal`, `fourierSignalDessine`, `fourierCourbes`, `spectreFenetres` | Dessin de signal, conversion vers une forme exploitable, évaluation des courbes et des spectres. |

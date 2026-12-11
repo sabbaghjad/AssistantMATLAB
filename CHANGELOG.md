@@ -29,7 +29,7 @@
 - **Utiliser le schéma** remet le dessin à AssistantMATLAB. Les résultats se combinent selon les cases cochées. H, le schéma réduit et le retour unitaire sont disponibles dans les deux domaines. En Laplace, l’application produit aussi l’équation différentielle au repos initial et les conditions de stabilité BIBO.
 - **Démarche** suit les règles 3, 2 et 1 de l’annexe lorsque les motifs sont reconnus. Le curseur de **Réduction du schéma** montre le dessin d’origine puis les transformations avant et après, avec les éléments concernés en rouge et les formules appliquées. Le retour unitaire apparaît en dernière vue si demandé.
 - Pour un paramètre réel, **Conditions de stabilité** distingue les intervalles du gain des bornes de la RdC pour les cas causaux, anticausaux et bilatéraux. **Pôles-zéros et RdC** présente un exemple numérique pour chaque cas admissible.
-- L’éditeur et ses ressources maxGraph sont locaux. Un dessin par domaine est conservé pendant la session. Les limites de saisie et de calcul sont précisées dans le [catalogue](Catalogue_Saisie.md).
+- L’éditeur et ses ressources maxGraph sont locaux. Un dessin par domaine est conservé pendant la session. Les limites de saisie et de calcul sont précisées dans le catalogue local.
 
 ## 4 décembre 2026 — Tranche 1 et parcours Z validés
 
@@ -44,13 +44,13 @@
 
 - Nouvelle identité AssistantMATLAB, panneau de configuration adaptatif et commandes de repli et de copie compactes.
 - Aide-mémoire repliable, lecture des démarches et graphes harmonisés, messages d’accueil et d’état.
-- Sélecteurs de tests par identifiant et comparaison du contenu mathématique entre les versions. Voir [REFONTE_UI.md](REFONTE_UI.md).
+- Sélecteurs de tests par identifiant et comparaison du contenu mathématique entre les versions. Voir `REFONTE_UI.md` (documentation locale).
 
 ## Version stable — clôture de l’optimisation
 
 - Intégration du LaTeX du spectre de Fourier directe dans la réponse à partir du rendu déjà produit pendant la démarche, avec le formatage habituel pour les formes qui diffèrent.
 - Sur le portable, callback de 339 à 293 ms sans tracé et de 486 à 453 ms avec tracé. Gains mesurés de 13,6 % et 6,8 %. Le test vérifie la fidélité du texte, y compris pour un spectre nul.
-- Conservation des trois phases, des tests et du banc général. Retrait des instantanés redondants, comparateurs de campagne et diagnostics intermédiaires. La [synthèse des gains](CONTEXTE_PROJET.md#résultats-consolidés-de-phase-3) reste disponible.
+- Conservation des trois phases, des tests et du banc général. Retrait des instantanés redondants, comparateurs de campagne et diagnostics intermédiaires. La synthèse locale des gains reste disponible.
 - Établissement de la branche GitHub comme référence stable. Le développement se poursuit sur le bureau et le portable récupère les versions publiées.
 
 ## Après le 30 novembre 2026 — trois phases de performance

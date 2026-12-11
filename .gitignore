@@ -22,3 +22,9 @@ Thumbs.db
 /ModificationsLaptop/
 /ELE265_MATLAB_Examen_Final/
 /benchmarks/portable/
+
+# Documentation interne locale.
+*.md
+!/AGENTS.md
+!/CHANGELOG.md
+!/README.md

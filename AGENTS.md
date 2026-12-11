@@ -2,7 +2,7 @@
 
 ## Analyse et périmètre
 
-- Utiliser le contexte déjà établi et les sections pertinentes de [CONTEXTE_PROJET.md](CONTEXTE_PROJET.md) et [CHANGELOG.md](CHANGELOG.md). Consulter seulement les fichiers nécessaires à la tâche. Vérifier le comportement actuel dans le code ou les tests concernés si la documentation ne suffit pas.
+- Utiliser le contexte déjà établi et les sections pertinentes de `CONTEXTE_PROJET.md` et [CHANGELOG.md](CHANGELOG.md). Consulter seulement les fichiers nécessaires à la tâche. Vérifier le comportement actuel dans le code ou les tests concernés si la documentation ne suffit pas.
 - Consulter les TP, corrigés, rapports et benchmarks lorsqu’ils éclairent directement le problème. Réserver les audits globaux aux changements transversaux ou aux demandes explicites.
 - Limiter le travail au périmètre demandé. Éviter les corrections et optimisations non sollicitées, les commandes redondantes et les comptes rendus disproportionnés.
 
@@ -41,5 +41,7 @@
 
 ## Documentation
 
-- Maintenir [CONTEXTE_PROJET.md](CONTEXTE_PROJET.md) et [CHANGELOG.md](CHANGELOG.md) à jour au fil des changements pertinents. Mettre à jour `AGENTS.md` lorsque les règles évoluent, [Catalogue_Saisie.md](Catalogue_Saisie.md) lorsque les fonctionnalités ou syntaxes changent, et [FEUILLE_DE_ROUTE.md](FEUILLE_DE_ROUTE.md) lorsque l’avancement change.
+- Seuls `AGENTS.md`, `CHANGELOG.md` et `README.md` à la racine sont versionnés. Les autres Markdown sont conservés localement et consultés lorsqu’ils sont disponibles.
+
+- Maintenir `CONTEXTE_PROJET.md` et [CHANGELOG.md](CHANGELOG.md) à jour au fil des changements pertinents. Mettre à jour `AGENTS.md` lorsque les règles évoluent, `Catalogue_Saisie.md` lorsque les fonctionnalités ou syntaxes changent, et `FEUILLE_DE_ROUTE.md` lorsque l’avancement change.
 - Modifier les sections concernées en conservant le format existant. Éviter les réécritures et les réaudits systématiques.

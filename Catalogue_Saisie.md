@@ -31,10 +31,15 @@ Le premier argument reprend ce qui est entre parenthèses. Le deuxième reprend 
 | Sur ta feuille | Dans la saisie |
 | --- | --- |
 | Somme de fenêtres décalées | `-rect(t+3.5,3)+trian(t-1,4)` |
-| Dérivée d’un signal dont le spectre est donné | `diff(x(t),t,1); X(omega)=10/(4+1i*omega)` |
+| Dérivée d’un signal dont le spectre est donné | `diff(x(t),t,1)`, référence : `X(omega)=10/(4+1i*omega)` |
+| Produit de deux cosinus | `cos(t)*cos(10*t)` |
+| Dérivée d’un signal décalé | `diff(x(t-t1),t,3)`, spectre dans le champ de référence |
+| Pondération temporelle et décalage | `(t-t0)*x(t-t0)`, spectre dans le champ de référence |
+| Dualité d’une paire exponentielle | `4/(5+1i*t)^2` |
+| Modulation et changement d’échelle | `exp(1i*w0*t)*x(2*t-4)`, spectre dans le champ de référence |
 | Convolution de deux signaux | `exp(-t)*u(t)@exp(-2*t)*u(t)` |
 
-Le bouton **Dessiner une fenêtre** permet de composer un motif à partir de formes. Le dessin produit une expression que tu peux modifier dans la saisie. Les opérations sur un spectre connu comprennent notamment la dérivation, l’échelle et le retard, ainsi que la modulation ou le produit dans les cas reconnus.
+Le bouton **Dessiner une fenêtre** permet de composer un motif à partir de formes. Le dessin produit une expression que tu peux modifier dans la saisie. Les opérations sont composables par sommes, produits, puissances entières usuelles, dérivées imbriquées et convolution. Le champ **Signal / spectre de référence** accepte `X(omega)=…` ou `x(t)=…`. Les paramètres libres restent symboliques. La multiplication temporelle utilise la convolution fréquentielle avec le facteur 1/(2*pi), résolue par décalage lorsqu’un spectre est une somme finie de Dirac. Les convolutions de deux spectres continus sans paire reconnue et les produits de distributions incompatibles restent limités.
 
 | Après le point-virgule | Rôle |
 | --- | --- |

@@ -1,5 +1,11 @@
 # Historique d’AssistantMATLAB
 
+## 11 décembre 2026 — Composition des propriétés de Fourier (validation en attente)
+
+- Résolution récursive des dérivées, pondérations polynomiales, décalages, échelles, sommes, modulations et convolutions temporelles à partir de signaux explicites ou d’une référence. Les démarches spécialisées restent inchangées.
+- Produit temporel par convolution fréquentielle de spectres à raies et affichage de leurs poids. Le champ de référence existant est réutilisé.
+- Dualité des fractions reconnues par le moteur inverse, et tests ciblés (exercices 1, 2.1–2.3 et 3, plus variantes) dans `testerFourierComposee.m`. Validation MATLAB en attente : accès aux préférences et services MathWorks bloqué.
+
 ## Refonte de la saisie — en cours de validation
 
 - Aide contextuelle adaptée aux champs et au mode de calcul, sans exemples de paramètres à points-virgules. Catalogue conservé comme référence de compatibilité.

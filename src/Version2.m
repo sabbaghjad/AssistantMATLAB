@@ -999,8 +999,8 @@ function figureUI = Version2
                 return
             end
             if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && ...
-                    ~isempty(regexp(raw,'^\s*(?:[xy]\(t\)\s*=\s*)?(?:diff\(|t\s*\*\s*x\(t\)|x\([^;]+\)(?:\s*@\s*x\(t\))?)\s*[^;]*;\s*(?:X\((?:omega|w)\)|x\(t\))\s*=','once')) && ...
-                    isempty(regexp(raw,'^[^;]*\*\s*cos\(','once'))
+                    ~isempty(regexp(raw,'^[^;]*\<x\([^;]+;\s*(?:X\((?:omega|w)\)|x\(t\))\s*=','once')) && ...
+                    isempty(regexp(raw,'^\s*x\(t\)\s*\*\s*cos\(','once'))
                 showProperties(raw,info); tabs.SelectedTab=answerTab; return
             end
             periodic=~isempty(regexp(raw,';\s*T\s*=','once'));
@@ -1062,12 +1062,22 @@ function figureUI = Version2
                 return
             end
             if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && contains(raw,'@') && ~legacyPair
-                [R,formula]=fourierConvolution(raw,info.parameters);
-                writeRows(R); showAnswer({formula}); tabs.SelectedTab=answerTab; return
+                try
+                    [R,formula]=fourierConvolution(raw,info.parameters);
+                    writeRows(R); showAnswer({formula});
+                catch
+                    showProperties(raw,info);
+                end
+                tabs.SelectedTab=answerTab; return
             end
             if modulated || (periodic && strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe'))
                 if modulated
-                    [R,answers,data,copyText]=fourierModulation(raw,info.parameters);
+                    try
+                        [R,answers,data,copyText]=fourierModulation(raw,info.parameters);
+                    catch original
+                        if isempty(regexp(raw,';\s*X\((?:w|omega)\)\s*=','once')), rethrow(original); end
+                        showProperties(raw,info); tabs.SelectedTab=answerTab; return
+                    end
                 else
                     [R,answers,data]=fourierPeriodisation(raw);
                 end
@@ -1173,17 +1183,30 @@ function figureUI = Version2
             end
             if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && ...
                     ~isempty(regexpi(raw,'rect|trian|sinc|(?:u|echelon)\([^)]*\)\s*-\s*(?:u|echelon)\(','once'))
-                solveWindows(raw,info);
+                try
+                    solveWindows(raw,info);
+                catch
+                    showProperties(raw,info);
+                end
                 tabs.SelectedTab=answerTab;
                 return;
             end
             if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe') && isempty(info.support) && ...
-                    ~isempty(regexpi(raw,'exp\s*\(|(?:delta|dirac|δ)\s*\(|;','once'))
+                    (~isempty(regexpi(raw,'exp\s*\(|(?:delta|dirac|δ|diff|conv)\s*\(|;','once')) || ...
+                    (~isempty(regexp(raw,'\)\s*\*\s*(?:sin|cos)\s*\(','once')) && ...
+                     numel(regexp(raw,'(?:sin|cos)\s*\('))>1) || ...
+                    (~isempty(regexp(raw,'(?:sin|cos)\s*\(','once')) && ...
+                     ~isempty(regexp(raw,'(?:\<t\s*\*|\)\s*\^\s*\d+|\)\s*\*\s*t\>)','once'))))
                 showProperties(raw,info); tabs.SelectedTab=answerTab; return
             end
             [E,t,n,s,z,w]=parseExpression(raw,info);
             if strcmp(operationBox.Value,'Directe')
-                R=solveDirect(E,info,t,n,s,z,w);
+                try
+                    R=solveDirect(E,info,t,n,s,z,w);
+                catch original
+                    if ~strcmp(modeBox.Value,'Fourier') || ~isempty(info.support), rethrow(original); end
+                    showProperties(raw,info); tabs.SelectedTab=answerTab; return
+                end
             else
                 R=solveInverse(E,info,z);
             end
@@ -1502,8 +1525,20 @@ function figureUI = Version2
                     end
                 end
                 xlabel(graphAx,'t (s)'); xlim(graphAx,span); grid(graphAx,'on');
-                fn=matlabFunction(F,'Vars',omega); values=fn(ws)+zeros(size(ws));
-                plotSpectrum(ws,values);
+                if ~isempty(findSymType(F,'dirac'))
+                    [pure,centers,weights]=fourierRaiesSimples(F,omega);
+                    if ~pure, error('Tracé des distributions mixtes ou dérivées non disponible.'); end
+                    configureSpectrum(4);
+                    values={abs(weights),angle(weights),real(weights),imag(weights)};
+                    titles={'Module','Phase (rad)','Partie réelle','Partie imaginaire'};
+                    for k=1:4
+                        stem(axesSpec(k),double(centers),double(values{k}));
+                        title(axesSpec(k),titles{k}); xlabel(axesSpec(k),'ω (rad/s)'); grid(axesSpec(k),'on');
+                    end
+                else
+                    fn=matlabFunction(F,'Vars',omega); values=fn(ws)+zeros(size(ws));
+                    plotSpectrum(ws,values);
+                end
             catch err
                 R=add(R,'text',['Graphiques : ' err.message]);
             end

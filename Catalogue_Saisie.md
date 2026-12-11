@@ -236,6 +236,23 @@ Avant le point-virgule, saisis l’équation linéaire à coefficients constants
 Pour une équation d’ordre N, indique toutes les valeurs de `y` et de ses dérivées jusqu’à l’ordre N − 1, même si elles valent zéro. Sépare chaque condition par un point-virgule. Tu peux aussi écrire `0+` à la place de `0`.
 Le second membre est un signal temporel ordinaire à transformée rationnelle. La résolution utilise le domaine t ≥ 0.
 
+## Laplace et Z → Schéma fonctionnel
+
+Choisis **Dessiner le schéma**. Place une entrée X, une sortie Y et les blocs du système. Tire un fil d’un port de sortie (plein) vers un port d’entrée (creux). Une sortie peut alimenter plusieurs fils. Un double-clic sur un fil crée une jonction. Pour une soustraction, utilise un gain négatif dans la branche, par exemple `-4` ou `-2*(s+2)/k`.
+
+| Dans l’éditeur | Exemple |
+| --- | --- |
+| **Gain** | `k`, `-1/2` ou `0.25`. |
+| **Fonction de transfert** | `1/(s+3)` en Laplace ou `1/(1-z^(-1)/2)` en Z. Les expressions sont rationnelles dans la variable du domaine. |
+| **Retard** | `z^(-1)`. Deux blocs en cascade donnent `z^(-2)`. |
+| **Côté des ports** | Sur un gain de retour, choisis une entrée à droite et une sortie à gauche. |
+
+Pour un bloc noté G₁(s) dont l’expression est inconnue, saisis `G1` et garde ce symbole dans la démarche. Double-clique sur un gain ou une fonction de transfert, ou sélectionne le bloc puis appuie sur F2. Valide la valeur avec Entrée ou **Appliquer**. **Démêler les fils** recalcule le tracé en conservant les positions des blocs. Sur un dessin dense, espace les blocs si des croisements subsistent.
+
+Clique sur **Utiliser le schéma** pour revenir à AssistantMATLAB. Coche les résultats souhaités et clique sur **Résoudre**. Avec **Afficher les schémas équivalents**, les choix **Schéma réduit** et **Retour unitaire** ouvrent l’onglet **Réduction du schéma**. Le curseur part du dessin d’origine, montre les éléments modifiés en rouge et affiche les formules appliquées. La dernière vue montre le bloc équivalent ou le retour unitaire, selon la sélection. La fonction de transfert se copie depuis **Réponse**.
+
+En Laplace, **Équation différentielle** donne l’équation au repos initial. Dans **Démarche**, lis la réduction, la relation entre Y(s) et X(s), le développement des polynômes et le passage aux dérivées. **Conditions de stabilité** classe les régions causales, anticausales et bilatérales. Dans **Symbole du gain à étudier**, écris le nom du paramètre, par exemple `k`, sans lui donner de valeur. Laisse le champ vide si le schéma ne contient qu’un seul paramètre. S’il en contient plusieurs, fixe les autres dans les blocs. Dans **Démarche**, les intervalles portent sur le paramètre et les inégalités en Re(s) décrivent la RdC. Dans **Pôles-zéros et RdC**, sélectionne un cas admissible pour afficher un exemple numérique. Le calcul d’intervalles exacts couvre les dénominateurs décomposables en facteurs réels d’ordre un ou deux et des frontières polynomiales jusqu’au quatrième degré. Il porte sur la stabilité entrée-sortie. L’application conserve un dessin par domaine pendant la session.
+
 ## Paramètres et tracés
 
 | Après le point-virgule | Rôle |

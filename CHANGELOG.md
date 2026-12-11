@@ -1,5 +1,14 @@
 # Historique d’AssistantMATLAB
 
+## 10 décembre 2026 — Tranche 2 validée
+
+- **Laplace et Z → Schéma fonctionnel** ouvre l’éditeur à la demande. La palette permet de déposer les blocs, de relier leurs ports et de modifier leur orientation. Le routage orthogonal, les jonctions et l’historique des modifications restent dans l’éditeur.
+- Après le dépôt d’un gain ou d’une fonction de transfert, la valeur est prête à modifier. F2 reprend la saisie du bloc sélectionné. Entrée et **Appliquer** valident la valeur et affichent une confirmation. MathML compose l’affichage. La saisie est conservée dans le JSON.
+- **Utiliser le schéma** remet le dessin à AssistantMATLAB. Les résultats se combinent selon les cases cochées. H, le schéma réduit et le retour unitaire sont disponibles dans les deux domaines. En Laplace, l’application produit aussi l’équation différentielle au repos initial et les conditions de stabilité BIBO.
+- **Démarche** suit les règles 3, 2 et 1 de l’annexe lorsque les motifs sont reconnus. Le curseur de **Réduction du schéma** montre le dessin d’origine puis les transformations avant et après, avec les éléments concernés en rouge et les formules appliquées. Le retour unitaire apparaît en dernière vue si demandé.
+- Pour un paramètre réel, **Conditions de stabilité** distingue les intervalles du gain des bornes de la RdC pour les cas causaux, anticausaux et bilatéraux. **Pôles-zéros et RdC** présente un exemple numérique pour chaque cas admissible.
+- L’éditeur et ses ressources maxGraph sont locaux. Un dessin par domaine est conservé pendant la session. Les limites de saisie et de calcul sont précisées dans le [catalogue](Catalogue_Saisie.md).
+
 ## 4 décembre 2026 — Tranche 1 et parcours Z validés
 
 - Fourier calcule la sortie spectrale d’un système depuis sa réponse fréquentielle ou une équation LTI écrite. La démarche traite séparément les courbes et les poids des raies.

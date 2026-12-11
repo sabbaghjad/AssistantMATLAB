@@ -58,7 +58,7 @@ function figureUI = Version2
         'Items',{'Réponse impulsionnelle','Réponse à l’échelon','Suite quelconque'}, ...
         'ItemsData',{'impulsion','echelon','suite'},'Value','impulsion', ...
         'ValueChangedFcn',@updateStepHint);
-    fieldLabel(left,'Expression mathématique');
+    expressionLabel=fieldLabel(left,'Expression mathématique');
     equationBox = uieditfield(left,'text','Tag','equationSignal','FontName',palette.mono,'FontSize',14, ...
         'BackgroundColor',palette.soft,'FontColor',palette.ink);
     lastDrawn='';
@@ -74,6 +74,13 @@ function figureUI = Version2
     for formIndex=1:numel(formNames)
         formBoxes(formIndex)=uicheckbox(formGrid,'Text',formNames{formIndex},'Value',formIndex>1);
     end
+    schemaOptions=[];
+    schemaChecks=gobjects(1,0);
+    schemaNames={'Fonction de transfert','Schéma réduit','Retour unitaire', ...
+        'Équation différentielle','Conditions de stabilité'};
+    schemaKeys={'transfert','reduction','unitaire','equation','stabilite'};
+    savedSchemas=struct('laplace',[],'z',[]);
+    schemaWindow=[];
     solveButton=uibutton(left,'push','Text','Résoudre','Tag','resoudre', ...
         'FontName',palette.font,'FontSize',15,'FontWeight','bold', ...
         'BackgroundColor',palette.accent,'FontColor',[1 1 1],'ButtonPushedFcn',@solve);
@@ -145,6 +152,8 @@ function figureUI = Version2
     componentBox=uidropdown(zControls,'Items',{'Partie réelle','Partie imaginaire','Module','Phase (rad)'},'ValueChangedFcn',@refreshZ);
     zPlot=[];
     laplacePlot=[];
+    schemaRoc=[];
+    schemaRocCache={};
     graphAx=uiaxes(graphGrid);
     rocGrid=[];
     laplaceRocBox=[];
@@ -176,13 +185,15 @@ function figureUI = Version2
                 operationBox.Items={'Directe','Inverse','Énergie', ...
                     'Échantillonnage','Comparer les spectres','Réponse fréquentielle'};
             elseif strcmp(modeBox.Value,'Z')
-                operationBox.Items={'Directe','Inverse','Fonction de transfert','Réalisation de filtre','Équation aux différences','Réponse fréquentielle'};
+                operationBox.Items={'Directe','Inverse','Fonction de transfert','Réalisation de filtre','Équation aux différences','Réponse fréquentielle','Schéma fonctionnel'};
             else
-                operationBox.Items={'Directe','Inverse','Réponse à une entrée','Réponse à l’échelon','Équation différentielle','Réponse fréquentielle'};
+                operationBox.Items={'Directe','Inverse','Réponse à une entrée','Réponse à l’échelon','Équation différentielle','Réponse fréquentielle','Schéma fonctionnel'};
             end
         end
         currentTask={modeBox.Value,operationBox.Value};
         if isequal(currentTask,taskKey), return; end
+        schemaTask=strcmp(operationBox.Value,'Schéma fonctionnel');
+        leavingSchema=~isempty(taskKey) && strcmp(taskKey{2},'Schéma fonctionnel');
         frequencyTask=strcmp(operationBox.Value,'Réponse fréquentielle');
         taskKey=currentTask;
         context.Text=strjoin(currentTask,' · ');
@@ -255,9 +266,10 @@ function figureUI = Version2
         formGrid.Visible=filterTask; drawBox.Visible=~filterTask;
         left.RowHeight{10}=0; left.RowHeight{9}=37;
         if filterTask, left.RowHeight{10}=58; left.RowHeight{9}=0; end
-        zPlot=[]; laplacePlot=[];
+        zPlot=[]; laplacePlot=[]; schemaRoc=[]; schemaRocCache={};
         if ~isempty(rocTab)
             rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
+            laplaceRocBox.Tooltip='';
         end
         zReplies={}; copyBranch.Visible='off'; answerGrid.RowHeight{2}=0;
         copyButton.Enable='off';
@@ -328,6 +340,7 @@ function figureUI = Version2
                 case 'Comparer les spectres', suggestion='X(w)=sin(w); Y(w)=cos(w); Z(w)=exp(-w^2)';
             end
         end
+        if schemaTask, suggestion=''; end
         equationBox.Value=suggestion;
         if strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe')
             foot.Text='Ex. ; T=11; nb=3; n=-1,0,1';
@@ -341,6 +354,7 @@ function figureUI = Version2
         resizeHint();
         syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value);
         lastDrawn='';
+        if schemaTask || leavingSchema, configurerSchema(); end
     end
 
     function updateStepHint(~,~)
@@ -438,13 +452,104 @@ function figureUI = Version2
         end
     end
 
-    function fieldLabel(parent,caption)
-        uilabel(parent,'Text',caption,'FontName',palette.font, ...
+    function label=fieldLabel(parent,caption)
+        label=uilabel(parent,'Text',caption,'FontName',palette.font, ...
             'FontSize',12,'FontWeight','bold','FontColor',palette.ink);
     end
 
     function drawWindow(~,~)
+        if strcmp(operationBox.Value,'Schéma fonctionnel'), ouvrirSchema(); return; end
         editeurSignal(figureUI,equationBox.Value,@setSignal,@solve);
+    end
+
+    function configurerSchema()
+        active=strcmp(operationBox.Value,'Schéma fonctionnel');
+        expressionLabel.Text='Expression mathématique';
+        equationBox.Placeholder='';
+        equationBox.Tooltip='';
+        expressionLabel.Visible='on'; equationBox.Visible='on';
+        left.RowHeight{6}=20; left.RowHeight{7}=43;
+        sketch.Text='Dessiner une fenêtre'; solveButton.Text='Résoudre';
+        drawBox.Text='Afficher les graphiques';
+        if ~isempty(schemaOptions), schemaOptions.Visible='off'; end
+        if ~active, return; end
+        if isempty(schemaOptions)
+            schemaOptions=uigridlayout(left,[5 1],'Padding',[0 0 0 0], ...
+                'RowSpacing',1,'BackgroundColor',palette.paper,'Tag','choixSchema');
+            schemaOptions.Layout.Row=10;
+            for j=1:numel(schemaNames)
+                schemaChecks(j)=uicheckbox(schemaOptions,'Text',schemaNames{j},'Value',j==1, ...
+                    'Tag',['schema_' schemaKeys{j}],'ValueChangedFcn',@(~,~) configurerSchema());
+            end
+        end
+        domain=lower(modeBox.Value);
+        disc=strcmp(domain,'z');
+        schemaChecks(4).Visible=~disc; schemaChecks(5).Visible=~disc;
+        schemaOptions.RowHeight={21,21,21,21,21};
+        if disc, schemaOptions.RowHeight(4:5)={0,0}; end
+        sketch.Text='Dessiner le schéma';
+        drawBox.Text='Afficher les schémas équivalents';
+        sketch.Visible='on'; left.RowHeight{8}=32;
+        ready=~isempty(savedSchemas.(domain));
+        schemaOptions.Visible=ready;
+        left.RowHeight{10}=0;
+        if ready
+            sketch.Text='Modifier le schéma';
+            left.RowHeight{10}=110-42*disc;
+            foot.Text='Schéma reçu. Coche les résultats souhaités.';
+        else
+            solveButton.Text='Ouvrir l’éditeur';
+            foot.Text='Dessine le schéma, puis utilise-le dans MATLAB.';
+        end
+        gain=ready && ~disc && schemaChecks(5).Value;
+        expressionLabel.Text='Symbole du gain à étudier';
+        expressionLabel.Visible=gain; equationBox.Visible=gain;
+        if gain
+            equationBox.Placeholder='Automatique si un seul symbole';
+            equationBox.Tooltip='Écris son nom, par exemple k. L’application cherche pour quelles valeurs réelles de k chaque cas est possible.';
+            foot.Text='Ex. k, sans valeur ni signe =. Vide si le schéma n’a qu’un symbole.';
+        end
+        left.RowHeight{6}=20*gain; left.RowHeight{7}=43*gain;
+        syntaxHelp.Value={'Relie une entrée X, une sortie Y et les blocs du système.', ...
+            'Une rétroaction négative se dessine avec un gain négatif dans la branche de retour.', ...
+            'Pour la stabilité, écris le nom du gain (ex. k), pas une valeur. Vide si un seul symbole.', ...
+            'Les intervalles donnent les valeurs du gain. Les bornes en Re(s) donnent la RdC.', ...
+            'Dans Pôles-zéros et RdC, choisis un cas pour voir un exemple numérique.'};
+        resizeHint();
+    end
+
+    function ouvrirSchema()
+        if ~isempty(schemaWindow) && isvalid(schemaWindow), figure(schemaWindow); return; end
+        root=fileparts(fileparts(mfilename('fullpath')));
+        addpath(fullfile(root,'prototype_schemas'));
+        domain=lower(modeBox.Value);
+        previous=savedSchemas.(domain);
+        raw='';
+        if ~isempty(previous), raw=previous.json; end
+        schemaWindow=PrototypeSchemas(domain,@recevoirSchema,raw);
+        figureUI.DeleteFcn=@(~,~) fermerSchema();
+    end
+
+    function fermerSchema()
+        if ~isempty(schemaWindow) && isvalid(schemaWindow), delete(schemaWindow); end
+    end
+
+    function recevoirSchema(schema,raw)
+        if ~isvalid(figureUI), return; end
+        savedSchemas.(schema.domain)=struct('data',schema,'json',raw,'key',[],'result',[]);
+        if strcmp(operationBox.Value,'Schéma fonctionnel') && strcmpi(modeBox.Value,schema.domain)
+            configurerSchema();
+            resultStatus.Text='Schéma reçu';
+            answer.Interpreter='none'; answer.Text='Coche les résultats souhaités, puis clique sur Résoudre.';
+            copyText=''; copyButton.Enable='off';
+            if ~isempty(schemaRoc)
+                schemaRoc=[]; schemaRocCache={};
+                rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
+                cla(rocAx);
+            end
+            if ~isempty(blocksTab), delete(blocksTab); blocksTab=[]; end
+            tabs.SelectedTab=answerTab;
+        end
     end
 
     function setSignal(expression)
@@ -518,10 +623,14 @@ function figureUI = Version2
         R{end+1}={kind,txt};
     end
     function solve(~,~)
+        if strcmp(operationBox.Value,'Schéma fonctionnel') && isempty(savedSchemas.(lower(modeBox.Value)))
+            ouvrirSchema();
+            return
+        end
         resultStatus.Text='Calcul en cours…'; resultStatus.FontColor=palette.muted;
         solveButton.Enable='off';
         finish=onCleanup(@finishSolve);
-        zPlot=[]; laplacePlot=[];
+        zPlot=[]; laplacePlot=[]; schemaRoc=[]; schemaRocCache={};
         if ~isempty(rocTab)
             rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
             cla(rocAx);
@@ -535,6 +644,10 @@ function figureUI = Version2
         if ~isempty(graphAx.Children), cla(graphAx); end
         xlim(graphAx,'auto');
         try
+            if strcmp(operationBox.Value,'Schéma fonctionnel')
+                solveSchema();
+                return
+            end
             if strcmp(operationBox.Value,'Réponse fréquentielle')
                 notch=strcmp(modeBox.Value,'Z') && strcmp(interpretationBox.Value,'coupeBande');
                 S=reponseFrequentielle(equationBox.Value,modeBox.Value,drawBox.Value,notch);
@@ -923,6 +1036,10 @@ function figureUI = Version2
     end
 
     function refreshZ(source,~)
+        if ~isempty(schemaRoc) && isequal(source,laplaceRocBox)
+            tracerExempleSchema();
+            return
+        end
         if isempty(zPlot) && isempty(laplacePlot), return; end
         updateMap=~isequal(source,componentBox);
         if isempty(laplacePlot)
@@ -989,6 +1106,80 @@ function figureUI = Version2
         copyText=['H(z)=' char(H)]; copyButton.Text='Copier';
     end
 
+    function solveSchema()
+        domain=lower(modeBox.Value);
+        selected=[schemaChecks.Value];
+        if strcmp(domain,'z'), selected(4:5)=false; end
+        if ~any(selected), error('Coche au moins un résultat.'); end
+        parameter='';
+        if selected(5), parameter=equationBox.Value; end
+        entry=savedSchemas.(domain);
+        visualize=drawBox.Value && any(selected(2:3));
+        key={selected,strtrim(parameter),visualize};
+        cached=isequal(entry.key,key);
+        if cached
+            S=entry.result;
+        else
+            S=resoudreSchemaBlocs(entry.data,schemaKeys(selected),parameter,visualize);
+            entry.key=key; entry.result=S;
+            savedSchemas.(domain)=entry;
+        end
+        writeRows(S.rows); showAnswer(S.answers); copyText=S.copy;
+        if ~isempty(S.stability) && ~isempty(S.stability.examples)
+            schemaRoc=S.stability;
+            schemaRocCache=cell(1,numel(schemaRoc.examples));
+            laplaceRocBox.Items={schemaRoc.examples.label};
+            laplaceRocBox.Value=laplaceRocBox.Items{1};
+            laplaceRocBox.Tooltip='Exemple numérique pour le cas sélectionné';
+            rocGrid.RowHeight={32,'1x'};
+            laplaceRocBox.Visible='on';
+        end
+        tabs.SelectedTab=textTab;
+        if selected(1) && ~selected(5), tabs.SelectedTab=answerTab; end
+        hasPlots=~isempty(S.trace);
+        if ~isempty(blocksTab) && (~cached || ~hasPlots), delete(blocksTab); blocksTab=[]; end
+        if hasPlots && isempty(blocksTab)
+            blocksTab=uitab(tabs,'Title','Réduction du schéma');
+            parcourirReductionSchema(blocksTab,entry.data,S.trace);
+        end
+        if hasPlots, tabs.SelectedTab=blocksTab; end
+    end
+
+    function tracerExempleSchema()
+        idx=find(strcmp(laplaceRocBox.Items,laplaceRocBox.Value),1);
+        if isempty(idx), return; end
+        example=schemaRoc.examples(idx);
+        H=schemaRoc.H;
+        label=example.label;
+        try
+            if isempty(schemaRocCache{idx})
+                if ~isempty(schemaRoc.parameter)
+                    H=simplifyFraction(subs(H,schemaRoc.parameter,example.value));
+                end
+                schemaRocCache{idx}=racinesLaplace(H,schemaRoc.variable,false);
+            end
+            if ~isempty(schemaRoc.parameter)
+                label=[label ' · exemple ' char(schemaRoc.parameter) ' = ' char(example.value)];
+            end
+            cla(rocAx,'reset'); styleAxes(rocAx);
+            tracerCarteLaplace(rocAx,schemaRocCache{idx},example.bounds);
+            limits=double(example.bounds);
+            if all(isfinite(limits))
+                region=[char(example.bounds(1)) ' < Re(s) < ' char(example.bounds(2))];
+            elseif isfinite(limits(1))
+                region=['Re(s) > ' char(example.bounds(1))];
+            elseif isfinite(limits(2))
+                region=['Re(s) < ' char(example.bounds(2))];
+            else
+                region='Tout le plan s';
+            end
+            title(rocAx,{label,['RdC · ' region]},'Interpreter','none');
+        catch err
+            cla(rocAx);
+            title(rocAx,['Exemple non traçable · ' err.message],'Interpreter','none');
+        end
+    end
+
     function labels=branchLabels(branches)
         labels=cell(1,numel(branches));
         for i=1:numel(branches)
@@ -1007,6 +1198,9 @@ function figureUI = Version2
     end
 
     function tabChanged(~,event)
+        if ~isempty(schemaRoc) && isequal(event.NewValue,rocTab) && isempty(rocAx.Children)
+            tracerExempleSchema();
+        end
         if ~isempty(spectrumGrid) && isequal(event.NewValue,spectraTab) && isempty(axesSpec) && ...
                 ~strcmp(operationBox.Value,'Réponse fréquentielle')
             configureSpectrum(4);

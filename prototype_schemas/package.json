@@ -1,0 +1,11 @@
+{
+  "name": "assistantmatlab-prototype-schemas",
+  "private": true,
+  "scripts": {
+    "build": "esbuild maxgraph-entry.mjs --bundle --format=iife --global-name=SchemaGraph --target=es2020 --minify --outfile=web/vendor/maxgraph.js"
+  },
+  "devDependencies": {
+    "@maxgraph/core": "0.25.2",
+    "esbuild": "0.28.2"
+  }
+}

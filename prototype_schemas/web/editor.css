@@ -1,0 +1,36 @@
+:root{font:14px system-ui,sans-serif;color:#142b40;background:#f2f5f8}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;overflow:hidden}
+header,nav{display:flex;align-items:center;gap:8px;padding:10px 14px}
+header{background:#10283c;color:#fff}
+.heading{margin-right:auto}
+h1{font-size:19px;margin:0}
+.heading span{font-size:12px;color:#cbdbe7}
+main{display:grid;grid-template-columns:148px minmax(0,1fr) 188px;flex:1;min-height:0}
+aside{padding:12px;background:#f2f5f8;overflow:auto}
+aside p{color:#465e73;font-size:12px;line-height:1.4}
+h2{font-size:14px;margin:0 0 12px}
+.workspace{display:flex;flex-direction:column;min-width:0;min-height:0}
+nav{background:white;flex-wrap:wrap;border-bottom:1px solid #d0dce5;padding:6px}
+.spacer{flex:1}
+button,select,input{font:inherit}
+button,select{padding:5px 8px;border:1px solid #b8c9d6;background:#fff;color:#142b40;border-radius:5px}
+button:hover:not(:disabled){background:#e1edf4}
+button:disabled{opacity:.48}
+.primary,.primary:hover:not(:disabled){background:#086472;color:#fff;border-color:#24909c}
+.palette-item{display:block;width:100%;text-align:left;margin-bottom:6px;cursor:grab;touch-action:none;user-select:none}
+.preview{position:absolute;pointer-events:none;padding:5px 8px;border:1px solid #086472;background:#e3f4f5;border-radius:4px;z-index:30}
+#canvas{position:relative;flex:1;overflow:hidden;outline:none;touch-action:none;user-select:none;background-color:#fff;
+  background-image:radial-gradient(#bdcbd6 1px,transparent 1px);background-size:16px 16px}
+footer{min-height:32px;padding:7px 10px;background:#edf3f8;color:#28445c;font-size:12px}
+form label:not(.sign){display:grid;gap:5px}
+#expression{width:100%;padding:6px;border:1px solid #b8c9d6;border-radius:4px;font-family:Consolas,monospace}
+form button{margin-top:8px}
+#expression-state{margin:5px 0 0}
+#expression-state:empty{display:none}
+.math-label{font-size:15px}
+#ports{margin-top:12px}
+#ports h3{font-size:13px;margin:0 0 6px}
+#port-sides label{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:5px;font-size:12px}

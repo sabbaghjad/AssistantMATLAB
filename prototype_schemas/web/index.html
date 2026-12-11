@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schémas fonctionnels</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <header>
+    <div class="heading"><h1>Schémas fonctionnels</h1><span>AssistantMATLAB</span></div>
+    <label>Domaine <select id="domain"><option value="laplace">Laplace</option><option value="z">Transformée en Z</option></select></label>
+    <button id="new-diagram">Nouveau</button>
+    <button id="example">Exemple</button>
+    <button id="export" class="primary" disabled>Envoyer à MATLAB</button>
+  </header>
+  <main>
+    <aside>
+      <h2>Composants</h2>
+      <div id="palette"></div>
+      <p>Glisse un composant sur le canevas. Tire un fil d’un port plein vers un port creux.</p>
+    </aside>
+    <section class="workspace">
+      <nav aria-label="Outils du schéma">
+        <button id="undo" title="Ctrl+Z">Annuler</button>
+        <button id="redo" title="Ctrl+Y">Rétablir</button>
+        <button id="duplicate" title="Ctrl+D">Dupliquer</button>
+        <button id="remove" title="Suppr">Supprimer</button>
+        <button id="route" title="Recalcule le trajet des fils sans déplacer les blocs">Démêler les fils</button>
+        <span class="spacer"></span>
+        <button id="zoom-out" aria-label="Réduire le zoom">−</button>
+        <button id="zoom-in" aria-label="Agrandir le zoom">+</button>
+        <button id="fit">Ajuster</button>
+      </nav>
+      <div id="canvas" tabindex="0" aria-label="Canevas du schéma fonctionnel"></div>
+      <footer id="status" role="status">Chargement de l’éditeur…</footer>
+    </section>
+    <aside id="inspector">
+      <h2>Propriétés</h2>
+      <p id="selection">Sélectionne un bloc.</p>
+      <form id="properties" hidden>
+        <label for="expression">Expression</label>
+        <input id="expression" type="text" spellcheck="false" autocomplete="off">
+        <button id="apply-expression" type="button">Appliquer</button>
+        <p id="expression-state" role="status"></p>
+      </form>
+      <button id="add-input" type="button" hidden>Ajouter une entrée +</button>
+      <section id="ports" aria-label="Côté des ports" hidden>
+        <h3>Côté des ports</h3>
+        <div id="port-sides"></div>
+        <button id="flip-ports" type="button" hidden>Inverser les ports</button>
+      </section>
+      <p id="property-help"></p>
+      <p>Double-clique sur un fil pour créer un point de branchement.</p>
+    </aside>
+  </main>
+  <script src="vendor/maxgraph.js"></script>
+  <script src="math-label.js"></script>
+  <script src="wire-routing.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>

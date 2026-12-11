@@ -1,5 +1,13 @@
 # Historique d’AssistantMATLAB
 
+## 11 décembre 2026 — Conception et correction de filtres Z (validation MATLAB en attente)
+
+- Gain G réglable (1 par défaut) pour le coupe-bande FIR, sans changement de la démarche à G=1.
+- Présentation du 5.25 f : notation du zéro z0, sélection du zéro compatible dans/sur le cercle unité, alternatives limitées à la démarche, transfert exact développé en z^-1 et module réduit en cosinus.
+- Fe préremplie à 480 Hz dans l’exemple de correction dès l’ouverture du mode, et messages explicites en cas de fréquence manquante.
+- Nouveau mode de correction : passe-bas, passe-haut ou expression à un paramètre réel ; égalisation des modules à 0/Nyquist ou deux fréquences. Solutions compatibles, préférence [0,1], copie séparée et tracés du système total.
+- Tests ciblés dans `testerCorrectionFiltreZ.m` ; exécution bloquée par MathWorks 5202.
+
 ## 11 décembre 2026 — Analyse Z depuis les pôles et zéros (validation MATLAB en attente)
 
 - Nouveau mode dans Z → Inverse, avec listes exactes, gain facultatif, support, stabilité, bornes de RdC et sélection des résultats. Réutilisation de brancheZ, inverseZ, conversionRecurrenceZ, reponseFrequentielle et tracerZ ; annulations et multiplicités traitées avant classification.

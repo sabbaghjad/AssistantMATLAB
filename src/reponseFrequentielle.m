@@ -3,7 +3,7 @@ function S=reponseFrequentielle(input,notion,draw,notch,geometry,knownRoots)
 if nargin<4, notch=false; end
 if nargin<5, geometry=false; end
 if nargin<6, knownRoots={}; end
-[raw,info,points,Fe,formal,f0]=lireSaisie(input,notion,notch);
+[raw,info,points,Fe,formal,f0,G]=lireSaisie(input,notion,notch);
 w=sym('omega','real'); j=sym(1i);
 if strcmp(notion,'Fourier')
     S=spectreReponse(raw,info,w,draw);
@@ -21,7 +21,7 @@ else
     freqName='H(j\omega)'; xLabel='ω (rad/s)';
 end
 if notch
-    [H,R,zeroMultiplicity,textH,copyH,designRows,omega0]=construireCoupeBande(Fe,f0,v,j);
+    [H,R,zeroMultiplicity,textH,copyH,designRows,omega0]=construireCoupeBande(Fe,f0,v,j,G);
     if isempty(points), points=unique([sym(0) f0 Fe/2]); end
 else
     assert(~contains(raw,';'),'Indiquer une fonction de transfert suivie des options.');
@@ -269,19 +269,19 @@ catch err
 end
 end
 
-function [raw,info,points,Fe,formal,f0]=lireSaisie(input,notion,notch)
+function [raw,info,points,Fe,formal,f0,G]=lireSaisie(input,notion,notch)
 parts=strtrim(strsplit(char(input),';'));
 if notch
     assert(strcmp(notion,'Z'),'La conception du coupe-bande est disponible en Z.');
     parts=[{''} parts];
 end
 keep=true(size(parts));
-points=sym([]); Fe=sym([]); formal=false; f0=sym([]);
+points=sym([]); Fe=sym([]); formal=false; f0=sym([]); G=sym(1); gainGiven=false;
 for k=2:numel(parts)
-    option=regexp(parts{k},'^(points|Fe|f0)\s*=\s*(.+)$','tokens','once');
+    option=regexp(parts{k},'^(points|Fe|f0|G)\s*=\s*(.+)$','tokens','once');
     if strcmp(parts{k},'formelle')
         formal=true; keep(k)=false;
-    elseif ~isempty(option) && (notch || ~strcmp(option{1},'f0'))
+    elseif ~isempty(option) && (notch || ~ismember(option{1},{'f0','G'}))
         keep(k)=false;
         value=listeExacte(option{2});
         if strcmp(option{1},'points')
@@ -291,6 +291,9 @@ for k=2:numel(parts)
             assert(isempty(Fe) && strcmp(notion,'Z') && isscalar(value) && isAlways(value>0), ...
                 'Fe désigne une fréquence d’échantillonnage positive, en Z.');
             Fe=value;
+        elseif strcmp(option{1},'G')
+            assert(~gainGiven && isscalar(value) && isAlways(value~=0),'G doit être réel, fini et non nul.');
+            G=value; gainGiven=true;
         else
             assert(isempty(f0) && isscalar(value),'Donner une seule fréquence à supprimer.');
             f0=value;
@@ -312,10 +315,10 @@ elseif strcmp(notion,'Fourier')
 end
 end
 
-function [H,R,m,shown,copy,rows,omega0]=construireCoupeBande(Fe,f0,z,j)
+function [H,R,m,shown,copy,rows,omega0]=construireCoupeBande(Fe,f0,z,j,G)
 omega0=2*sym(pi)*f0/Fe;
 coeff=2*cos(omega0);
-H=1-coeff*z^(-1)+z^(-2);
+H=G*(1-coeff*z^(-1)+z^(-2));
 R=struct('poles',sym(0),'multiplicity',2,'zeros',exp(j*[omega0 -omega0]));
 m=[1 1];
 if isAlways(f0==0 | 2*f0==Fe,'Unknown','false')
@@ -330,11 +333,20 @@ if ~isAlways(4*f0==Fe,'Unknown','false')
 end
 shown=[shown '+z^{-2}'];
 copy=[copy '+z^-2'];
+if ~isequal(G,sym(1))
+    shown=['H(z)=' latexCalcul(G) '\left(' shown(6:end) '\right)'];
+    copy=['H(z)=(' char(G) ')*(' copy(6:end) ')'];
+end
 rows=etapeCalcul('Conception du filtre coupe-bande', ...
     {'\Omega_0=2\pi f_0/F_e','z_{1,2}=e^{\pm j\Omega_0}'}, ...
     {['F_e=' latex(Fe) '\,\mathrm{Hz},\quad f_0=' latex(f0) '\,\mathrm{Hz},\quad \Omega_0=' latex(omega0)]}, ...
     {'H(z)=(1-e^{j\Omega_0}z^{-1})(1-e^{-j\Omega_0}z^{-1})', ...
      'H(z)=1-2\cos(\Omega_0)z^{-1}+z^{-2}'});
+if ~isequal(G,sym(1))
+    rows{end-1}={'eq','H(z)=G(1-e^{j\Omega_0}z^{-1})(1-e^{-j\Omega_0}z^{-1})'};
+    rows{end}={'eq','H(z)=G(1-2\cos(\Omega_0)z^{-1}+z^{-2})'};
+    rows{end+1}={'eq',shown};
+end
 end
 
 function values=listeExacte(text)

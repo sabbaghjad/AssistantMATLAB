@@ -255,8 +255,8 @@ function figureUI = Version2
         elseif zFrequency
             interpretationLabel.Text='Calcul';
             interpretationBox.ItemsData={};
-            interpretationBox.Items={'Analyser H(z)','Filtre coupe-bande'};
-            interpretationBox.ItemsData={'analyse','coupeBande'};
+            interpretationBox.Items={'Analyser H(z)','Filtre coupe-bande','Corriger un filtre existant'};
+            interpretationBox.ItemsData={'analyse','coupeBande','correction'};
             interpretationBox.Value='analyse';
         elseif differenceTask
             interpretationLabel.Text='Calcul';
@@ -383,8 +383,10 @@ function figureUI = Version2
         end
         if strcmp(operationBox.Value,'Réponse fréquentielle')
             if strcmp(interpretationBox.Value,'coupeBande')
-                equationBox.Value='Fe=480; f0=60';
+                equationBox.Value='Fe=480; f0=60; G=1';
                 foot.Text='Fe : échantillonnage · f0 : fréquence à supprimer (Hz)';
+            elseif strcmp(interpretationBox.Value,'correction')
+                equationBox.Value='1-sqrt(2)*z^-1+z^-2; Fe=480; objectif=bas; egalisation=nyquist';
             else
                 equationBox.Value=suggestion;
             end
@@ -421,6 +423,7 @@ function figureUI = Version2
             if strcmp(operationBox.Value,'Fonction de transfert'), expressionLabel.Text='Sortie Y(z) ou entrée X(z)'; end
             if strcmp(operationBox.Value,'Réponse à une entrée'), expressionLabel.Text='Système H(s)'; end
             if strcmp(operationBox.Value,'Réponse fréquentielle'), expressionLabel.Text='Système / fonction de transfert'; end
+            if ismember('objectif',{fields.key}), expressionLabel.Text='Fonction de transfert H(z)'; end
             if ismember('f0',{fields.key}), expressionLabel.Text='Saisie historique (facultative)'; end
         end
         controls=cell(1,numel(fields)); optionLabels=controls; affineControls={};
@@ -462,6 +465,10 @@ function figureUI = Version2
                 lab=fieldLabel(optionGrid,f.label); lab.FontSize=11;
                 lab.Layout.Row=row; row=row+1; optionLabels{j}=lab;
                 switch f.kind
+                    case 'objectif'
+                        c=uidropdown(optionGrid,'Items',{'Atténuer les hautes fréquences','Atténuer les basses fréquences','Correcteur personnalisé'},'ItemsData',{'bas','haut','personnalise'},'Value','bas','ValueChangedFcn',@(~,~) adapterHauteur());
+                    case 'egalisation'
+                        c=uidropdown(optionGrid,'Items',{'0 Hz et Nyquist','Deux fréquences personnalisées'},'ItemsData',{'nyquist','personnalisee'},'Value','nyquist','ValueChangedFcn',@(~,~) adapterHauteur());
                     case 'support'
                         items={'Non spécifié','Causal','Anticausal','Bilatéral'};
                         data={'nonprecise','causal','anticausal','bilateral'};
@@ -484,6 +491,11 @@ function figureUI = Version2
                         end
                     otherwise
                         c=uieditfield(optionGrid,'text','Placeholder',f.hint);
+                        if strcmp(f.key,'G'), c.Value='1'; end
+                        if strcmp(f.key,'Fe') && strcmp(interpretationBox.Value,'correction')
+                            c.Value='480'; % Valeur réelle de l’exemple 5.25.
+                        end
+                        if strcmp(f.key,'correcteur'), c.Value='1-z0*z^-1'; end
                 end
                 c.Layout.Row=row; row=row+1; c.Tag=['saisie_' f.key];
             end
@@ -511,6 +523,14 @@ function figureUI = Version2
         for j=1:numel(fields)
             visible=~fields(j).advanced || advancedOpen;
             c=controls{j}; if isempty(c), continue; end
+            if ismember('objectif',{fields.key})
+                objectif=controls{strcmp({fields.key},'objectif')}.Value;
+                condition=controls{strcmp({fields.key},'egalisation')}.Value;
+                if strcmp(fields(j).key,'correcteur')
+                    c.Editable=strcmp(objectif,'personnalise');
+                    if ismember(objectif,{'bas','haut'}), c.Value='1-z0*z^-1'; end
+                elseif ismember(fields(j).key,{'f1','f2'}), visible=strcmp(condition,'personnalisee'); end
+            end
             c.Visible=visible;
             if ~isempty(optionLabels{j})
                 l=optionLabels{j}; l.Visible=visible; heights{l.Layout.Row}=17*visible;
@@ -526,6 +546,7 @@ function figureUI = Version2
         values=repmat({''},1,numel(fields));
         for j=1:numel(fields)
             c=controls{j}; if isempty(c), continue; end
+            if ismember(fields(j).key,{'f1','f2'}) && strcmp(c.Visible,'off'), continue; end
             switch fields(j).kind
                 case 'check'
                     if c.Value, values{j}=fields(j).key; end
@@ -559,7 +580,10 @@ function figureUI = Version2
     end
 
     function importerSaisie(~,~)
-        appliquerImport(equationBox.Value,valeursSaisie());
+        values=valeursSaisie();
+        idx=find(strcmp({fields.key},'G'),1);
+        if ~isempty(idx) && strcmp(values{idx},'1'), values{idx}=''; end
+        appliquerImport(equationBox.Value,values);
     end
 
     function appliquerImport(source,existing)
@@ -588,7 +612,14 @@ function figureUI = Version2
                     case {'stability','mirror'}
                         if isempty(value), value='nonprecise'; end
                         c.Value=value;
-                    otherwise, c.Value=value;
+                    case 'objectif'
+                        if isempty(value), value='bas'; end; c.Value=value;
+                    case 'egalisation'
+                        if isempty(value), value='nyquist'; end; c.Value=value;
+                    otherwise
+                        if strcmp(fields(j).key,'G') && isempty(value), value='1'; end
+                        if strcmp(fields(j).key,'correcteur') && isempty(value), value='1-z0*z^-1'; end
+                        c.Value=value;
                 end
             end
             equationBox.Value=expr; advancedOpen=true;
@@ -900,7 +931,16 @@ function figureUI = Version2
             end
             if strcmp(operationBox.Value,'Réponse fréquentielle')
                 notch=strcmp(modeBox.Value,'Z') && strcmp(interpretationBox.Value,'coupeBande');
-                S=reponseFrequentielle(solvedInput,modeBox.Value,drawBox.Value,notch);
+                if strcmp(modeBox.Value,'Z') && strcmp(interpretationBox.Value,'correction')
+                    S=correctionFiltreZ(solvedInput,drawBox.Value);
+                    zReplies=S.copies;
+                    if ~isempty(zReplies)
+                        copyBranch.Items=S.copyLabels; copyBranch.ItemsData=1:numel(zReplies); copyBranch.Value=1;
+                        copyBranch.Visible='on'; answerGrid.RowHeight{2}=32;
+                    end
+                else
+                    S=reponseFrequentielle(solvedInput,modeBox.Value,drawBox.Value,notch);
+                end
                 tracerReponseFrequentielle(S.plots);
                 writeRows(S.rows); showAnswer(S.answers);
                 copyText=S.copy; tabs.SelectedTab=answerTab; return

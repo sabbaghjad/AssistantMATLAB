@@ -53,9 +53,19 @@ if fourier
     end
     return
 end
+if z && frequence && strcmp(calcul,'correction')
+    add('Fe','Fréquence d’échantillonnage (Hz)','text',false,'480');
+    add('objectif','Objectif de la correction','objectif',false,'');
+    add('correcteur','Forme du correcteur','text',false,'1-z0*z^-1');
+    add('egalisation','Condition de correction','egalisation',false,'');
+    add('f1','Première fréquence (Hz)','text',false,'0');
+    add('f2','Deuxième fréquence (Hz)','text',false,'240');
+    return
+end
 if notch
     add('Fe','Fréquence d’échantillonnage (Hz)','text',false,'480');
     add('f0','Fréquence à supprimer (Hz)','text',false,'60');
+    add('G','Gain G','text',false,'1');
     add('points','Fréquences à évaluer (Hz)','text',true,'0,60,240');
     add('intervalle','Intervalle (Hz)','text',true,'0,240');
     return

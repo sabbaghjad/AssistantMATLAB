@@ -30,6 +30,9 @@ if strcmp(action,'import')
     return
 end
 expression=strtrim(char(expression));
+% Le gain par défaut ne doit pas bloquer les anciennes saisies coupe-bande.
+idx=find(strcmp(keys,'G'),1);
+if ~isempty(idx) && ~isempty(expression) && strcmp(values{idx},'1'), values{idx}=''; end
 if all(cellfun(@isempty,values))
     % Vérifier les options reconnues même en mode historique, sans
     % réordonner ni supprimer les jetons inconnus des anciens moteurs.

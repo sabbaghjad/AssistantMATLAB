@@ -1,4 +1,5 @@
-function formula=fractionZParPuissances(X,variable,negativePowers)
+function formula=fractionZParPuissances(X,variable,negativePowers,exact)
+if nargin<4, exact=false; end
 [num,den]=numden(simplifyFraction(X));
 numerator=coeffs(num,variable,'All');
 denominator=coeffs(den,variable,'All');
@@ -10,14 +11,17 @@ scale=denominator(1);
 if isAlways(scale~=0,'Unknown','false')
     numerator=numerator/scale;
     denominator=denominator/scale;
+    if exact
+        numerator=simplify(numerator); denominator=simplify(denominator);
+    end
 end
-top=polynomeZ(numerator,negativePowers);
-bottom=polynomeZ(denominator,negativePowers);
+top=polynomeZ(numerator,negativePowers,exact);
+bottom=polynomeZ(denominator,negativePowers,exact);
 formula=['\frac{' top '}{' bottom '}'];
 if strcmp(bottom,'1'), formula=top; end
 end
 
-function formula=polynomeZ(values,negativePowers)
+function formula=polynomeZ(values,negativePowers,exact)
 formula='';
 for k=1:numel(values)
     value=values(k);
@@ -30,8 +34,12 @@ for k=1:numel(values)
     if isempty(formula) && strcmp(sign,'+'), sign=''; end
     power=numel(values)-k;
     if negativePowers, power=1-k; end
-    factor=latexCalcul(value);
-    if isempty(symvar(value)) && isAlways(imag(value)==0,'Unknown','false') && isfinite(double(value))
+    if exact
+        factor=latex(value);
+    else
+        factor=latexCalcul(value);
+    end
+    if ~exact && isempty(symvar(value)) && isAlways(imag(value)==0,'Unknown','false') && isfinite(double(value))
         decimal=regexprep(sprintf('%.4f',double(value)),'\.?0+$','');
         if isAlways(str2sym(decimal)==value,'Unknown','false')
             factor=strrep(decimal,'.','{,}');

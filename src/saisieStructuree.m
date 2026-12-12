@@ -60,7 +60,7 @@ end
 assert(~contains(expression,';') && ~(ismember('f0',keys) && ~isempty(expression)), ...
     'Répartir d’abord la saisie historique avec le bouton prévu, ou vider les champs graphiques.');
 parts={expression};
-if ismember('entree',keys) && ~ismember('support',keys) && ~ismember('passeX',keys) && ~contains(expression,'=')
+if ismember('entree',keys) && ~ismember('support',keys) && ~ismember('passeX',keys) && ~any(strcmp({F.kind},'entreeFourier')) && ~contains(expression,'=')
     parts={['Y(z)=' expression]};
 end
 if ismember('f0',keys), parts={}; end
@@ -71,10 +71,16 @@ for i=1:numel(F)
     switch key
         case {'reference','entree','sortie'}
             assert(~contains(value,';'),'Une expression par champ : %s.',F(i).label);
+            if strcmp(F(i).kind,'transforme')
+                % Le moteur de transfert déduit les étiquettes manquantes.
+                parts{end+1}=value;
+                continue
+            end
             if strcmp(key,'reference') && ~contains(value,'='), value=['X(omega)=' value]; end
             if strcmp(key,'sortie') && ~startsWith(value,'y[n]='), value=['y[n]=' value]; end
             if strcmp(key,'entree') && ~contains(value,'=')
-                if ismember('passeX',keys), value=['x[n]=' value];
+                if strcmp(F(i).kind,'entreeFourier'), value=['x(t)=' value];
+                elseif ismember('passeX',keys), value=['x[n]=' value];
                 elseif ismember('supportX',keys), value=['x(t)=' value];
                 elseif ismember('support',keys), value=['x(t)=' value];
                 else

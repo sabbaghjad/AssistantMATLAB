@@ -1,5 +1,19 @@
 # Historique d’AssistantMATLAB
 
+## 11 décembre 2026 — Corrections après validation manuelle Fourier (tests MATLAB réussis)
+
+- Bouton de dessin placé avant les champs de saisie structurée. Le tracé d’échantillonnage conserve la poignée du bouton.
+- La copie d’un spectre échantillonné conserve le triangle lorsque des paramètres sont fixés. Fourier inverse accepte les produits parenthésés, l’ordre libre des facteurs et les sommes de termes inversibles avec le spectre filtré du TP4 4.5 d.
+- Calcul direct de H(ω) depuis une EDO LTI, avec ou sans entrée. Suppression des champs de support et de RdC en Fourier → Réponse fréquentielle.
+- Le nettoyage de la résolution utilise les poignées reçues en argument. Les tests de `testerValidationFourier.m` vérifient la réactivation du bouton après succès et erreur.
+
+## 11 décembre 2026 — Priorités d’examen en Z et Laplace (validation MATLAB réussie)
+
+- Opération **Valeurs initiale et finale** avec sélection des deux théorèmes, vérification de la branche causale et contrôle des pôles du produit réduit.
+- Opération **Fonction de transfert** harmonisée, avec calcul de H, X, Y ou du transfert inverse rationnel. Les contraintes de convergence portent sur le résultat.
+- Analyse de Laplace depuis les pôles et zéros. Le choix des sorties pilote la construction de la réponse impulsionnelle et des graphiques. Les démarches s’appuient sur les TP6 6.8, 6.13 a et 6.19.
+- Validation MATLAB locale réussie pour les huit groupes de `testerPrioritesExamen.m`.
+
 ## 11 décembre 2026 — Conception et correction de filtres Z (validation MATLAB en attente)
 
 - Gain G réglable (1 par défaut) pour le coupe-bande FIR, sans changement de la démarche à G=1.

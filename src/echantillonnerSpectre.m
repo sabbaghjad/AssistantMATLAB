@@ -38,7 +38,17 @@ rows=etapeCalcul('Train d’impulsion',{paireFourier('Train d’impulsion')}, ..
 rows=[rows etapeCalcul('Multiplication',{paireFourier('Multiplication')},{}, ...
     {'X_e(\omega)=\frac{1}{T_e}\sum_{k=-\infty}^{\infty}X(\omega-k\omega_e)',formula})];
 answers={formula};
-if ~isempty(known), source=char(X); end
+if ~isempty(known)
+    triangle=regexp(source,'^(?<prefix>.*)trian\((?:omega|w),(?<width>.+)\)$','names','once');
+    if isempty(triangle) || (~isempty(triangle.prefix) && ~endsWith(triangle.prefix,'*'))
+        source=char(X);
+    else
+        gain=sym(1);
+        if ~isempty(triangle.prefix), gain=expressionSpectrale(triangle.prefix(1:end-1),w,known); end
+        width=expressionSpectrale(triangle.width,w,known);
+        source=['(' char(gain) ')*trian(omega,' char(width) ')'];
+    end
+end
 copyText=['repliquesSpectre(' source ',' char(spacing) ')'];
 curves=struct('w',{},'y',{},'title',{},'xLabel',{},'yLabel',{},'discrete',{});
 if ~draw, return; end

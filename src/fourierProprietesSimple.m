@@ -111,7 +111,7 @@ for k=1:numel(terms)
         p=children(e); p=p{1}; A=simplify(q/e);
         if isempty(step)
             a=simplify(-subs(p,t,1));
-            if ~isAlways(simplify(p+a*abs(t))==0) || has(A,t), error('Préciser le support de l’exponentielle.'); end
+            if ~isAlways(simplify(p+a*abs(t))==0,'Unknown','false') || has(A,t), error('Préciser le support de l’exponentielle.'); end
             requireDecay(a);
             Y=A*(1/(a+j*omega)+1/(a-j*omega));
             rule='Exponentielle bilatérale et linéarité'; formula='e^{-a|t|}=e^{-at}u(t)+e^{at}u(-t)';
@@ -220,7 +220,7 @@ end
     end
     function rate=linearRate(y)
         rate=diff(y,t);
-        if has(rate,t) || ~isAlways(subs(y,t,0)==0), error('Argument attendu sous la forme b*t, reçu : %s.',char(y)); end
+        if has(rate,t) || ~isAlways(subs(y,t,0)==0,'Unknown','false'), error('Argument attendu sous la forme b*t, reçu : %s.',char(y)); end
     end
     function requireDecay(a0)
         if isempty(symvar(a0)) && ~(real(double(a0))>0), error('La partie réelle du taux de décroissance doit être positive.'); end

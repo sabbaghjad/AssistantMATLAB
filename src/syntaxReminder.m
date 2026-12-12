@@ -18,8 +18,33 @@ if strcmp(notion,'Z') && strcmp(operation,'Inverse') && strcmp(calcul,'polesZero
         'RdC min/max : rayons des pôles ; Fe facultative (points en Hz si fourni).'};
     return
 end
+if strcmp(notion,'Laplace') && strcmp(operation,'Inverse') && strcmp(calcul,'polesZeros')
+    lines={'Séparer les racines par des virgules et répéter les racines multiples.'; ...
+        'Ex. pôles -1,-2+3i,-2-3i ; zéros 0 ; gain vide pour garder G symbolique.'; ...
+        'Choisir les résultats, puis le support ou la stabilité si l’énoncé les fixe.'; ...
+        'RdC min/max : bornes verticales Re(s). Pulsations en rad/s.'; ...
+        'La stabilité BIBO demande une fraction propre et l’axe imaginaire dans la RdC.'};
+    return
+end
 lines={};
-if strcmp(notion,'Fourier')
+if strcmp(operation,'Valeurs initiale et finale')
+    if strcmp(notion,'Z'), example='Y(z)=1/(1-q), avec q=z^(-1).';
+    else, example='Y(s)=(s^2+4*s+1)/(s*(s+1)*(s+2)).'; end
+    lines={['Saisir une transformée rationnelle. Exemple ' example]; ...
+        'Cocher Valeur initiale, Valeur finale ou les deux.'; ...
+        'Indiquer la RdC ou le support si l’énoncé les donne. Les théorèmes visent la branche causale.'};
+elseif strcmp(operation,'Fonction de transfert')
+    if strcmp(notion,'Z'), v='z'; else, v='s'; end
+    switch calcul
+        case 'entree', relation='X=Y/H'; given='la sortie Y et le transfert H';
+        case 'sortie', relation='Y=H·X'; given='le transfert H et l’entrée X';
+        case 'inverse', relation='Hi=1/H'; given='le transfert rationnel H';
+        otherwise, relation='H=Y/X'; given='la sortie Y et l’entrée X';
+    end
+    lines={['Calcul ' relation '. Saisir ' given ' en ' v '.']; ...
+        'Indiquer le support, les bornes de RdC et la stabilité de l’expression recherchée si l’énoncé les fixe.'};
+    if strcmp(v,'z'), lines=[lines; {'q = z^(-1).'}]; end
+elseif strcmp(notion,'Fourier')
     switch operation
         case {'Directe','Inverse'}
             if strcmp(operation,'Directe'), v='t'; else, v='omega'; end
@@ -37,7 +62,7 @@ if strcmp(notion,'Fourier')
                     'Période T : période réelle du signal. Nombre et indices : copies à afficher.'}];
             else
                 lines=[lines; {'Ex. 1/(a+1i*omega), a > 0'; ...
-                    'Restitution : spectre copié *rect(omega,omegae)'}];
+                    'Restitution : ajouter *rect(omega,omegae) au spectre copié avec une pulsation fixée.'}];
             end
         case 'Comparer les spectres'
             lines={'Premier spectre dans Expression mathématique.'; ...
@@ -59,8 +84,9 @@ if strcmp(notion,'Fourier')
             end
         case 'Réponse fréquentielle'
             lines={'Système : H(omega) ou équation LTI.'; ...
-                char("y'(t)+y(t)=x(t)"); ...
-                'Entrée : x(t)=sinc(t)/pi ou X(omega)=rect(omega,2).'; ...
+                char("diff(y(t),t)=-y(t)+x(t) ou y'(t)+y(t)=x(t)"); ...
+                'Pour obtenir H(omega), laisser l’entrée vide.'; ...
+                'Pour obtenir Y(omega), ajouter x(t)=sinc(t)/pi ou X(omega)=rect(omega,2).'; ...
                 'Les Dirac du spectre sont pondérés à leur fréquence.'; ...
                 'Intervalle : en rad/s.'};
     end
@@ -129,9 +155,6 @@ else
             if strcmp(calcul,'echelon')
                 lines=[lines; {'Saisir H(z) ou S(z) si la transformée de la réponse est déjà connue.'}];
             end
-        case 'Fonction de transfert'
-            lines={'Système au repos initial.'; 'Y(z) : sortie, X(z) : entrée.'; ...
-                'Expression : Y(z)=1/(1-q/2)'; 'Autre transformée : X(z)=1'; 'q = z^(-1)'};
         case 'Réalisation de filtre'
             lines={'H(z)=1/(1-0.49*z^-2)'; ...
                 'Cocher les formes à afficher.'; 'Les schémas utilisent des retards causaux.'};

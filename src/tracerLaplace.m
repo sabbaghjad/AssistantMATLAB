@@ -1,11 +1,14 @@
 function tracerLaplace(timeAxes,mapAxes,S,index,component,updateMap)
 if nargin<6, updateMap=true; end
 B=S.branches(index);
-cla(timeAxes,'reset');
-styleAxes(timeAxes);
-if updateMap, cla(mapAxes,'reset'); styleAxes(mapAxes); end
-tracerSignal(timeAxes,B.expression,S.range,S.timeName,component);
+if ~isfield(S,'timeRequested') || S.timeRequested
+    cla(timeAxes,'reset');
+    styleAxes(timeAxes);
+    tracerSignal(timeAxes,B.expression,S.range,S.timeName,component);
+end
+if isfield(S,'mapRequested'), updateMap=updateMap && S.mapRequested; end
 if ~updateMap, return; end
+cla(mapAxes,'reset'); styleAxes(mapAxes);
 tracerCarteLaplace(mapAxes,S.roots,B.bounds);
 end
 

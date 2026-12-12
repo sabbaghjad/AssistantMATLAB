@@ -9,23 +9,30 @@ notch=z && frequence && strcmp(calcul,'coupeBande');
 response=ismember(operation,{'Réponse à une entrée','Réponse à l’échelon'});
 difference=strcmp(operation,'Équation aux différences');
 edo=strcmp(operation,'Équation différentielle');
-if z && inverse && strcmp(calcul,'polesZeros')
-    add('poles','Pôles (liste)','text',false,'0,0 ou 2+2i,2-2i');
+if ~fourier && inverse && strcmp(calcul,'polesZeros')
+    if z, examplePoles='0,0 ou 2+2i,2-2i'; else, examplePoles='-1,-2+3i,-2-3i'; end
+    add('poles','Pôles (liste)','text',false,examplePoles);
     add('zeros','Zéros (liste)','text',false,'1i,-1i');
     add('gain','Gain G (vide = symbolique)','text',false,'G');
     add('support','Support','support',false,'');
     add('stabilite','Stabilité','stability',false,'');
-    add('result_analyse','RdC, stabilité, support et FIR/IIR','check',false,'');
+    if z, analysisLabel='RdC, stabilité, support et FIR/IIR'; else, analysisLabel='RdC, causalité et stabilité'; end
+    add('result_analyse',analysisLabel,'check',false,'');
     add('result_transfert','Fonction de transfert','check',false,'');
     add('result_carte','Diagramme pôles-zéros','check',false,'');
     add('result_frequence','Réponse fréquentielle (module et phase)','check',false,'');
     add('result_impulsion','Réponse impulsionnelle','check',false,'');
-    add('result_difference','Équation aux différences','check',false,'');
+    if z, add('result_difference','Équation aux différences','check',false,''); end
     add('rocMin','RdC minimale','text',true,'');
     add('rocMax','RdC maximale','text',true,'');
-    add('Fe','Fréquence d’échantillonnage (Hz)','text',true,'120');
-    add('points','Points (rad/éch. ou Hz avec Fe)','text',true,'0,pi/2,pi');
-    add('condition','Condition sur les paramètres','text',true,'abs(a)<1');
+    if z
+        add('Fe','Fréquence d’échantillonnage (Hz)','text',true,'120');
+        add('points','Points (rad/éch. ou Hz avec Fe)','text',true,'0,pi/2,pi');
+        add('condition','Condition sur les paramètres','text',true,'abs(a)<1');
+    else
+        add('points','Pulsations (rad/s)','text',true,'1,10,100');
+        parametres(true);
+    end
     return
 end
 if fourier
@@ -46,8 +53,7 @@ if fourier
         add('spectres','Autres spectres (un par ligne)','multi',false,'Y(w)=cos(w)');
         add('we','Pulsation de comparaison (rad/s)','text',true,'4*omega0');
     elseif frequence
-        add('entree','Entrée x(t) ou X(omega)','text',false,'x(t)=sinc(t)/pi');
-        convergence(true,false);
+        add('entree','Entrée facultative x(t) ou X(omega)','entreeFourier',false,'x(t)=sinc(t)/pi');
         parametres(true);
         add('intervalle','Intervalle (rad/s)','text',true,'-10,10');
     end
@@ -71,7 +77,24 @@ if notch
     return
 end
 if strcmp(operation,'Fonction de transfert')
-    add('entree','Autre transformée X(z) ou Y(z)','text',false,'X(z)=1');
+    if z, v='z'; else, v='s'; end
+    if strcmp(calcul,'entree'), second='H'; else, second='X'; end
+    if ~strcmp(calcul,'inverse')
+        operand=[second '(' v ')'];
+        add('entree',operand,'transforme',false,[operand '=1']);
+    end
+    convergence(true,true);
+    F(strcmp({F.key},'support')).label='Support du résultat';
+    F(strcmp({F.key},'stabilite')).label='Stabilité BIBO du résultat';
+    if ismember(calcul,{'entree','sortie'}), F(strcmp({F.key},'stabilite'))=[]; end
+    parametres(true);
+    return
+end
+if strcmp(operation,'Valeurs initiale et finale')
+    add('result_initiale','Valeur initiale','check',false,'');
+    add('result_finale','Valeur finale','check',false,'');
+    convergence(true,false);
+    parametres(true);
     return
 end
 if strcmp(operation,'Réalisation de filtre')

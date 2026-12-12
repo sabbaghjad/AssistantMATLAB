@@ -41,7 +41,7 @@ function figureUI = Version2
     uilabel(config,'Text','Configuration','FontName',palette.font,'FontSize',18, ...
         'FontWeight','bold','FontColor',palette.ink);
     left=uigridlayout(config,[15 1],'BackgroundColor',palette.paper);
-    left.RowHeight={18,32,18,32,0,20,43,0,32,29,0,41,26,27,'1x'};
+    left.RowHeight={18,32,18,32,0,20,43,32,0,29,0,41,26,27,'1x'};
     left.Padding=[0 2 0 1];
     left.Scrollable='on';
     left.RowSpacing=5;
@@ -63,13 +63,13 @@ function figureUI = Version2
         'BackgroundColor',palette.soft,'FontColor',palette.ink);
     optionGrid=uigridlayout(left,[1 1],'Padding',[0 0 0 0],'RowSpacing',0, ...
         'BackgroundColor',palette.paper,'Tag','champsSaisie');
-    optionGrid.Layout.Row=8;
+    optionGrid.Layout.Row=9;
     fields=struct([]); controls={}; optionLabels={}; advancedButton=[]; importButton=[];
     advancedOpen=false; historiqueExemple=''; affineControls={};
     lastDrawn='';
     taskKey={};
     suggestion='';
-    sketch=uibutton(left,'Text','Dessiner une fenêtre','ButtonPushedFcn',@drawWindow);
+    sketch=uibutton(left,'Tag','dessinerFenetre','Text','Dessiner une fenêtre','ButtonPushedFcn',@drawWindow);
     drawBox=uicheckbox(left,'Text','Afficher les graphiques','Tag','tracerGraphiques', ...
         'Value',true);
     formGrid=uigridlayout(left,[2 2],'Visible','off');
@@ -100,7 +100,7 @@ function figureUI = Version2
     syntaxHelp=uitextarea(left,'Tag','aideSaisie','Editable','off','FontName',palette.mono, ...
         'FontSize',12,'BackgroundColor',palette.soft,'FontColor',palette.ink);
     % Positions explicites : ne pas dépendre du placement automatique.
-    equationBox.Layout.Row=7; sketch.Layout.Row=9; drawBox.Layout.Row=10;
+    equationBox.Layout.Row=7; sketch.Layout.Row=8; drawBox.Layout.Row=10;
     formGrid.Layout.Row=11; solveButton.Layout.Row=12; foot.Layout.Row=13;
     helpButton.Layout.Row=14; syntaxHelp.Layout.Row=15;
     for control=[modeBox operationBox interpretationBox]
@@ -194,9 +194,9 @@ function figureUI = Version2
                 operationBox.Items={'Directe','Inverse','Énergie', ...
                     'Échantillonnage','Comparer les spectres','Réponse fréquentielle'};
             elseif strcmp(modeBox.Value,'Z')
-                operationBox.Items={'Directe','Inverse','Fonction de transfert','Réalisation de filtre','Équation aux différences','Réponse fréquentielle','Schéma fonctionnel'};
+                operationBox.Items={'Directe','Inverse','Valeurs initiale et finale','Fonction de transfert','Réalisation de filtre','Équation aux différences','Réponse fréquentielle','Schéma fonctionnel'};
             else
-                operationBox.Items={'Directe','Inverse','Réponse à une entrée','Réponse à l’échelon','Équation différentielle','Réponse fréquentielle','Schéma fonctionnel'};
+                operationBox.Items={'Directe','Inverse','Valeurs initiale et finale','Fonction de transfert','Réponse à une entrée','Réponse à l’échelon','Équation différentielle','Réponse fréquentielle','Schéma fonctionnel'};
             end
         end
         currentTask={modeBox.Value,operationBox.Value};
@@ -240,13 +240,29 @@ function figureUI = Version2
         end
         filterTask=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Réalisation de filtre');
         zTransform=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Inverse');
+        laplaceInverse=strcmp(modeBox.Value,'Laplace') && strcmp(operationBox.Value,'Inverse');
+        transferTask=strcmp(operationBox.Value,'Fonction de transfert');
+        valuesTask=strcmp(operationBox.Value,'Valeurs initiale et finale');
         differenceTask=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Équation aux différences');
         zFrequency=~isFourier && frequencyTask && strcmp(modeBox.Value,'Z');
         energyTask=strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Énergie');
-        interpretationGrid.Visible=zTransform || zFrequency || energyTask || differenceTask;
+        hasCalculation=zTransform || laplaceInverse || transferTask || zFrequency || energyTask || differenceTask;
+        interpretationGrid.Visible=hasCalculation;
         left.RowHeight{5}=0;
-        if zTransform || zFrequency || energyTask || differenceTask, left.RowHeight{5}=36; end
-        if energyTask
+        if hasCalculation, left.RowHeight{5}=36; end
+        if transferTask
+            interpretationLabel.Text='Calcul';
+            interpretationBox.ItemsData={};
+            interpretationBox.Items={'Fonction de transfert','Entrée','Sortie','Système inverse'};
+            interpretationBox.ItemsData={'transfert','entree','sortie','inverse'};
+            interpretationBox.Value='transfert';
+        elseif laplaceInverse
+            interpretationLabel.Text='Calcul';
+            interpretationBox.ItemsData={};
+            interpretationBox.Items={'Transformée inverse','Analyser pôles et zéros'};
+            interpretationBox.ItemsData={'laplaceInverse','polesZeros'};
+            interpretationBox.Value='laplaceInverse';
+        elseif energyTask
             interpretationLabel.Text='Calcul';
             interpretationBox.ItemsData={};
             interpretationBox.Items={'Densité spectrale','Parseval','Énergie en bande'};
@@ -265,16 +281,17 @@ function figureUI = Version2
                 'Trouver les conditions initiales','Trouver l’entrée x[n]'};
             interpretationBox.ItemsData={'excitation','conversion','conditions','entree'};
             interpretationBox.Value='excitation';
-        elseif zTransform && ~ismember(interpretationBox.Value,{'impulsion','echelon','suite','polesZeros'})
+        elseif zTransform && ~ismember('impulsion',interpretationBox.ItemsData)
             interpretationLabel.Text='Suite';
             interpretationBox.ItemsData={};
             interpretationBox.Items={'Réponse impulsionnelle','Réponse à l’échelon','Suite quelconque','Analyser pôles et zéros'};
             interpretationBox.ItemsData={'impulsion','echelon','suite','polesZeros'};
             interpretationBox.Value='impulsion';
         end
-        formGrid.Visible=filterTask; drawBox.Visible=~filterTask;
+        formGrid.Visible=filterTask; drawBox.Visible=~(filterTask || transferTask || valuesTask);
         left.RowHeight{11}=0; left.RowHeight{10}=37;
         if filterTask, left.RowHeight{11}=58; left.RowHeight{10}=0; end
+        if transferTask || valuesTask, left.RowHeight{10}=0; end
         zPlot=[]; laplacePlot=[]; schemaRoc=[]; schemaRocCache={};
         if ~isempty(rocTab)
             rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
@@ -304,6 +321,8 @@ function figureUI = Version2
             else
                 switch operationBox.Value
                     case 'Inverse', suggestion='3*s/(s^2-s-2); support=causal';
+                    case 'Valeurs initiale et finale', suggestion='Y(s)=(s^2+4*s+1)/(s*(s+1)*(s+2)); support=causal';
+                    case 'Fonction de transfert', suggestion=exempleTransfert();
                     case 'Réponse à une entrée'
                         suggestion='H(s)=(s+2)/(s^2+2*s-3); x(t)=delta(t)+exp(-2*t)*u(t); stable';
                     case 'Réponse à l’échelon'
@@ -317,8 +336,10 @@ function figureUI = Version2
         else
             if strcmp(operationBox.Value,'Directe')
                 suggestion='(0.5)^n*u[n]';
-            elseif strcmp(operationBox.Value,'Fonction de transfert')
-                suggestion='Y(z)=1/(1-z^(-1)/2); X(z)=1';
+            elseif transferTask
+                suggestion=exempleTransfert();
+            elseif valuesTask
+                suggestion='Y(z)=1/(1-z^(-1)); support=causal';
             elseif filterTask
                 suggestion='H(z)=1/(1-0.49*z^-2)';
             elseif strcmp(operationBox.Value,'Équation aux différences')
@@ -331,8 +352,8 @@ function figureUI = Version2
         end
         active=strcmp(modeBox.Value,'Fourier') && strcmp(operationBox.Value,'Directe');
         sketch.Visible=active;
-        left.RowHeight{9}=0;
-        if active, left.RowHeight{9}=32; end
+        left.RowHeight{8}=0;
+        if active, left.RowHeight{8}=32; end
         if active
             suggestion='-rect(t+3.5,3)+trian(t-1,4)';
         end
@@ -340,7 +361,7 @@ function figureUI = Version2
             suggestion='A*exp(-a*t)*(u(t)-u(t-1))';
         end
         if isFourier && frequencyTask
-            suggestion="y'(t)+y(t)=x(t); x(t)=sinc(t)/pi";
+            suggestion="y'(t)+y(t)=x(t)";
         end
         newTask=ismember(operationBox.Value,{'Échantillonnage','Comparer les spectres'});
         if newTask
@@ -369,10 +390,25 @@ function figureUI = Version2
     end
 
     function updateStepHint(~,~)
+        if strcmp(operationBox.Value,'Fonction de transfert')
+            equationBox.Value=exempleTransfert();
+            configurerSaisie(); exempleSaisie();
+            syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value,interpretationBox.Value);
+            return
+        end
         if ~strcmp(modeBox.Value,'Z')
             if strcmp(operationBox.Value,'Énergie') && strcmp(interpretationBox.Value,'bande')
                 equationBox.Value='20*exp(-2*t)*u(t); bandes=0,2*sqrt(3); miroir=oui; facteur=40';
             elseif strcmp(operationBox.Value,'Énergie'), equationBox.Value=suggestion; end
+            if strcmp(operationBox.Value,'Inverse')
+                if strcmp(interpretationBox.Value,'laplaceInverse')
+                    equationBox.Value=suggestion;
+                    if ~isempty(spectraTab)
+                        if isequal(tabs.SelectedTab,spectraTab), tabs.SelectedTab=answerTab; end
+                        delete(spectraTab); spectraTab=[]; spectrumGrid=[]; axesSpec=gobjects(1,0);
+                    end
+                end
+            end
             configurerSaisie(); exempleSaisie();
             syntaxHelp.Value=syntaxReminder(modeBox.Value,operationBox.Value,interpretationBox.Value); return
         end
@@ -415,12 +451,17 @@ function figureUI = Version2
     function configurerSaisie()
         delete(optionGrid.Children);
         fields=champsSaisie(modeBox.Value,operationBox.Value,interpretationBox.Value);
-        rootsTask=strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Inverse') && strcmp(interpretationBox.Value,'polesZeros');
+        rootsTask=strcmp(operationBox.Value,'Inverse') && strcmp(interpretationBox.Value,'polesZeros');
         if ~strcmp(operationBox.Value,'Schéma fonctionnel')
             expressionLabel.Visible=~rootsTask; equationBox.Visible=~rootsTask;
             left.RowHeight{6}=20*~rootsTask; left.RowHeight{7}=43*~rootsTask;
             expressionLabel.Text='Expression mathématique';
-            if strcmp(operationBox.Value,'Fonction de transfert'), expressionLabel.Text='Sortie Y(z) ou entrée X(z)'; end
+            if strcmp(operationBox.Value,'Fonction de transfert')
+                if strcmp(modeBox.Value,'Z'), base='z'; else, base='s'; end
+                symbol='Y';
+                if ismember(interpretationBox.Value,{'sortie','inverse'}), symbol='H'; end
+                expressionLabel.Text=[symbol '(' base ')'];
+            end
             if strcmp(operationBox.Value,'Réponse à une entrée'), expressionLabel.Text='Système H(s)'; end
             if strcmp(operationBox.Value,'Réponse fréquentielle'), expressionLabel.Text='Système / fonction de transfert'; end
             if ismember('objectif',{fields.key}), expressionLabel.Text='Fonction de transfert H(z)'; end
@@ -428,7 +469,7 @@ function figureUI = Version2
         end
         controls=cell(1,numel(fields)); optionLabels=controls; affineControls={};
         advancedOpen=false; advancedButton=[]; importButton=[];
-        if isempty(fields), left.RowHeight{8}=0; return; end
+        if isempty(fields), left.RowHeight{9}=0; return; end
         row=1;
         if ~rootsTask
             imports=uigridlayout(optionGrid,[1 2],'ColumnWidth',{'3x','1x'}, ...
@@ -459,7 +500,8 @@ function figureUI = Version2
     function row=creerChamp(j,row)
             f=fields(j);
             if strcmp(f.kind,'check')
-                c=uicheckbox(optionGrid,'Text',f.label,'Value',strcmp(f.key,'result_analyse'),'Tag',['saisie_' f.key]);
+                default=ismember(f.key,{'result_analyse','result_initiale','result_finale'});
+                c=uicheckbox(optionGrid,'Text',f.label,'Value',default,'Tag',['saisie_' f.key]);
                 c.Layout.Row=row; row=row+1;
             else
                 lab=fieldLabel(optionGrid,f.label); lab.FontSize=11;
@@ -539,7 +581,7 @@ function figureUI = Version2
             heights{c.Layout.Row}=h*visible;
         end
         optionGrid.RowHeight=heights;
-        left.RowHeight{8}=sum([heights{:}]);
+        left.RowHeight{9}=sum([heights{:}]);
     end
 
     function values=valeursSaisie()
@@ -575,8 +617,27 @@ function figureUI = Version2
         equationBox.Tooltip='Saisir l’expression seule. Exemple remplit les champs.';
     end
 
+    function example=exempleTransfert()
+        if strcmp(modeBox.Value,'Z')
+            H='H(z)=1/(1-z^(-1)/2)'; X='X(z)=1'; Y='Y(z)=1/(1-z^(-1)/2)';
+        else
+            H='H(s)=2-1/s-3/(s+2)'; X='X(s)=1'; Y='Y(s)=2-1/s-3/(s+2)';
+        end
+        switch interpretationBox.Value
+            case 'entree', example=[Y '; ' H];
+            case 'sortie', example=[H '; ' X];
+            case 'inverse', example=H;
+            otherwise, example=[Y '; ' X];
+        end
+    end
+
     function chargerExemple(~,~)
-        appliquerImport(historiqueExemple,repmat({''},1,numel(fields)));
+        values=repmat({''},1,numel(fields));
+        if strcmp(operationBox.Value,'Valeurs initiale et finale')
+            selected=startsWith({fields.key},'result_');
+            values(selected)={fields(selected).key};
+        end
+        appliquerImport(historiqueExemple,values);
     end
 
     function importerSaisie(~,~)
@@ -732,7 +793,7 @@ function figureUI = Version2
         if disc, schemaOptions.RowHeight(4:5)={0,0}; end
         sketch.Text='Dessiner le schéma';
         drawBox.Text='Afficher les schémas équivalents';
-        sketch.Visible='on'; left.RowHeight{9}=32;
+        sketch.Visible='on'; left.RowHeight{8}=32;
         ready=~isempty(savedSchemas.(domain));
         schemaOptions.Visible=ready;
         left.RowHeight{11}=0;
@@ -868,7 +929,16 @@ function figureUI = Version2
         end
         resultStatus.Text='Calcul en cours…'; resultStatus.FontColor=palette.muted;
         solveButton.Enable='off';
-        finish=onCleanup(@finishSolve);
+        try
+            executerResolution();
+        catch err
+            finishSolve(solveButton,resultStatus,palette.ink);
+            rethrow(err);
+        end
+        finishSolve(solveButton,resultStatus,palette.ink);
+    end
+
+    function executerResolution()
         zPlot=[]; laplacePlot=[]; schemaRoc=[]; schemaRocCache={};
         if ~isempty(rocTab)
             rocGrid.RowHeight={0,'1x'}; laplaceRocBox.Visible='off';
@@ -883,22 +953,47 @@ function figureUI = Version2
         if ~isempty(graphAx.Children), cla(graphAx); end
         xlim(graphAx,'auto');
         try
-            if strcmp(modeBox.Value,'Z') && strcmp(operationBox.Value,'Inverse') && strcmp(interpretationBox.Value,'polesZeros')
+            if strcmp(operationBox.Value,'Inverse') && strcmp(interpretationBox.Value,'polesZeros')
                 values=valeursSaisie(); keys={fields.key}; selected={}; args={};
                 for i=1:numel(keys)
                     if isempty(values{i}), continue; end
                     if startsWith(keys{i},'result_'), selected{end+1}=keys{i}(8:end);
                     else
-                        assert(~contains(values{i},';'),'Une seule valeur ou liste par champ.');
-                        args{end+1}=[keys{i} '=' values{i}];
+                        if strcmp(keys{i},'condition') && strcmp(modeBox.Value,'Laplace')
+                            conditions=strtrim(regexp(values{i},'[\r\n;]+','split'));
+                            args=[args strcat('condition=',conditions(~cellfun(@isempty,conditions)))];
+                        else
+                            assert(~contains(values{i},';'),'Une seule valeur ou liste par champ.');
+                            args{end+1}=[keys{i} '=' values{i}];
+                        end
                     end
                 end
                 assert(~isempty(selected),'Cocher au moins un résultat.');
                 args{end+1}=['resultats=' strjoin(selected,',')];
-                S=analysePolesZerosZ(strjoin(args,';'),drawBox.Value);
+                isZ=strcmp(modeBox.Value,'Z');
+                if isZ
+                    S=analysePolesZerosZ(strjoin(args,';'),drawBox.Value);
+                    copyLabels={'Copier H(z)'}; timeCopy='Copier h[n] · ';
+                else
+                    S=analysePolesZerosLaplace(strjoin(args,';'),drawBox.Value);
+                    copyLabels={'Copier H(s)'}; timeCopy='Copier h(t) · ';
+                end
                 if drawBox.Value && ~isempty(S.branches) && (ismember('carte',selected) || ismember('impulsion',selected))
-                    zPlot=S; labels=branchLabels(S.branches);
-                    branchBox.Items=labels; branchBox.Value=labels{1}; refreshZ([],[]);
+                    if isZ
+                        zPlot=S; labels=branchLabels(S.branches);
+                    else
+                        laplacePlot=S; labels={S.branches.selectorLabel};
+                        if S.mapRequested && numel(labels)>1
+                            laplaceRocBox.Items=labels; laplaceRocBox.Value=labels{1};
+                            rocGrid.RowHeight={32,'1x'}; laplaceRocBox.Visible='on';
+                        end
+                    end
+                    branchBox.Items=labels; branchBox.Value=labels{1};
+                    try
+                        refreshZ([],[]);
+                    catch err
+                        S.rows{end+1}={'text',['Graphiques · ' err.message]};
+                    end
                 end
                 if ~isempty(S.plots) && isempty(spectraTab)
                     spectraTab=uitab(tabs,'Title','Réponse fréquentielle','BackgroundColor',palette.paper);
@@ -906,7 +1001,7 @@ function figureUI = Version2
                 end
                 tracerReponseFrequentielle(S.plots);
                 writeRows(S.rows); showAnswer(S.answers); copyText=S.copy;
-                copies={S.copy}; copyLabels={'Copier H(z)'};
+                copies={S.copy};
                 if isfield(S,'frequency') && ~isempty(S.frequency.copy)
                     copies{end+1}=S.frequency.copy; copyLabels{end+1}='Copier la réponse fréquentielle';
                 end
@@ -915,7 +1010,8 @@ function figureUI = Version2
                 end
                 if isfield(S,'copies') && ~isempty(S.copies)
                     copies=[copies S.copies];
-                    copyLabels=[copyLabels cellfun(@(label) ['Copier h[n] · ' label],branchLabels(S.branches),'UniformOutput',false)];
+                    if isZ, labels=branchLabels(S.branches); else, labels={S.branches.selectorLabel}; end
+                    copyLabels=[copyLabels cellfun(@(label) [timeCopy label],labels,'UniformOutput',false)];
                 end
                 if numel(copies)>1
                     zReplies=copies; copyBranch.Items=copyLabels;
@@ -924,7 +1020,22 @@ function figureUI = Version2
                 end
                 copyButton.Text='Copier'; copyButton.Enable='on'; tabs.SelectedTab=answerTab; return
             end
+            if strcmp(operationBox.Value,'Valeurs initiale et finale')
+                values=valeursSaisie(); keys={fields.key};
+                selected=startsWith(keys,'result_');
+                initiale=~isempty(values{strcmp(keys,'result_initiale')});
+                finale=~isempty(values{strcmp(keys,'result_finale')});
+                solvedInput=saisieStructuree('compose',equationBox.Value,fields(~selected),values(~selected));
+                S=valeursInitialeFinale(solvedInput,modeBox.Value,initiale,finale);
+                writeRows(S.rows); showAnswer(S.answers); copyText=S.copy;
+                copyButton.Enable=~isempty(copyText); tabs.SelectedTab=answerTab; return
+            end
             solvedInput=saisieStructuree('compose',equationBox.Value,fields,valeursSaisie());
+            if strcmp(operationBox.Value,'Fonction de transfert')
+                S=fonctionTransfert(solvedInput,modeBox.Value,interpretationBox.Value);
+                writeRows(S.rows); showAnswer(S.answers); copyText=S.copy;
+                copyButton.Enable=~isempty(copyText); tabs.SelectedTab=answerTab; return
+            end
             if strcmp(operationBox.Value,'Schéma fonctionnel')
                 solveSchema();
                 return
@@ -985,10 +1096,6 @@ function figureUI = Version2
                 end
                 if strcmp(operationBox.Value,'Réalisation de filtre')
                     solveFilterZ();
-                    return
-                end
-                if strcmp(operationBox.Value,'Fonction de transfert')
-                    solveTransferZ(solvedInput);
                     return
                 end
                 suiteType='impulsion';
@@ -1217,29 +1324,29 @@ function figureUI = Version2
                         title(axesSpec(k),curves(k).title,'Interpreter','none');
                         if isfield(curves,'xLabel') && isstruct(curves(k).xLabel)
                             ax=axesSpec(k);
-                            sketch=curves(k).xLabel;
+                            axisLabels=curves(k).xLabel;
                             set(traces,'Color',[.15 .15 .15],'LineWidth',1);
                             xlabel(ax,'\omega','Interpreter','tex');
                             ordinate='X_e(\omega)';
-                            if isfield(sketch,'ordinate'), ordinate=sketch.ordinate; end
+                            if isfield(axisLabels,'ordinate'), ordinate=axisLabels.ordinate; end
                             ylabel(ax,ordinate,'Interpreter','tex');
-                            ax.XTick=sketch.ticks;
-                            ax.XTickLabel=sketch.labels;
+                            ax.XTick=axisLabels.ticks;
+                            ax.XTickLabel=axisLabels.labels;
                             ax.TickLabelInterpreter='latex';
                             ax.YTick=[];
-                            if ~isempty(sketch.height)
+                            if ~isempty(axisLabels.height)
                                 ax.YTick=1;
-                                ax.YTickLabel={sketch.height};
+                                ax.YTickLabel={axisLabels.height};
                             end
                             ax.XAxisLocation='origin';
                             ax.YAxisLocation='origin';
                             box(ax,'off');
                             grid(ax,'off');
-                            for replica=1:numel(sketch.centers)
-                                [~,centerIndex]=min(abs(curves(k).w(:,replica)-sketch.centers(replica)));
+                            for replica=1:numel(axisLabels.centers)
+                                [~,centerIndex]=min(abs(curves(k).w(:,replica)-axisLabels.centers(replica)));
                                 height=curves(k).y(centerIndex,replica);
                                 if height~=0
-                                    line(ax,[sketch.centers(replica) sketch.centers(replica)],[0 height], ...
+                                    line(ax,[axisLabels.centers(replica) axisLabels.centers(replica)],[0 height], ...
                                         'LineStyle','--','Color',[.45 .45 .45]);
                                 end
                             end
@@ -1311,12 +1418,6 @@ function figureUI = Version2
             answer.Interpreter='none'; answer.Text='Consultez l’onglet Démarche pour corriger la saisie.';
         end
     end
-    function finishSolve
-        solveButton.Enable='on';
-        if strcmp(resultStatus.Text,'Calcul en cours…')
-            resultStatus.Text='Résultat'; resultStatus.FontColor=palette.ink;
-        end
-    end
     function copyAnswer(~,~)
         if numel(zReplies)>1, copyText=zReplies{copyBranch.Value}; end
         if isempty(copyText), clipboard('copy',solvedInput); else, clipboard('copy',copyText); end
@@ -1369,32 +1470,6 @@ function figureUI = Version2
             idx=find(strcmp(branchBox.Items,branchBox.Value),1);
             tracerLaplace(graphAx,rocAx,laplacePlot,idx,componentBox.Value,updateMap);
         end
-    end
-
-    function solveTransferZ(input)
-        [raw,info]=optionsEnonce(input);
-        expressions=regexp(raw,'(?:^|;)\s*([XY])\(z\)\s*=\s*([^;]+)','tokens');
-        assert(numel(expressions)==2 && ~strcmp(expressions{1}{1},expressions{2}{1}), ...
-            'Fournir Y(z) et X(z), par exemple Y(z)=1/(1-q/2); X(z)=1.');
-        signal=struct;
-        for k=1:2
-            tokens=expressions{k};
-            signal.(tokens{1})=expressionRationnelleZ(regexprep(tokens{2},'\<q\>','(1/z)'));
-        end
-        for k=1:numel(info.parameters)
-            kv=split(string(info.parameters{k}),'=');
-            assert(numel(kv)==2 && isvarname(kv(1)),'Paramètre invalide.');
-            value=expressionRationnelleZ(char(kv(2)));
-            signal.X=subs(signal.X,sym(kv(1)),value);
-            signal.Y=subs(signal.Y,sym(kv(1)),value);
-        end
-        assert(~isAlways(signal.X==0,'Unknown','false'),'X(z) doit être non identiquement nulle.');
-        H=simplifyFraction(signal.Y/signal.X);
-        formula=['H(z)=' latexCalcul(H)];
-        rows={{'text','Système LTI au repos initial. La relation Y(z)=H(z)X(z) donne le quotient.'}, ...
-            {'eq',['H(z)=\frac{Y(z)}{X(z)}=\frac{' latexCalcul(signal.Y) '}{' latexCalcul(signal.X) '}']}, {'eq',formula}};
-        writeRows(rows); showAnswer({formula}); tabs.SelectedTab=answerTab;
-        copyText=['H(z)=' char(H)]; copyButton.Text='Copier'; copyButton.Enable='on';
     end
 
     function solveFilterZ()
@@ -2207,4 +2282,12 @@ function figureUI = Version2
         grid(rocAx,'on');axis(rocAx,'equal');hold(rocAx,'off');
         title(rocAx,'Poles et frontieres de ROC (sans ombrage)');
     end
+end
+
+function finishSolve(button,status,ink)
+if isvalid(button), button.Enable='on'; end
+if isvalid(status) && strcmp(status.Text,'Calcul en cours…')
+    status.Text='Résultat';
+    status.FontColor=ink;
+end
 end

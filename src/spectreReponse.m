@@ -1,22 +1,36 @@
 function S=spectreReponse(raw,info,w,draw)
 % Propager séparément les courbes spectrales et les poids des Dirac.
 tokens=strtrim(strsplit(raw,';'));
-assert(numel(tokens)==2,'Saisir H(omega) ou une EDO, puis X(omega) ou x(t), séparés par ;.');
+assert(numel(tokens)<=2,'Saisir H(omega) ou une EDO, avec une entrée X(omega) ou x(t) facultative.');
+restore=appliquerConditions(info,w);
 system=regexp(tokens{1},'^H\((omega|w|s)\)\s*=\s*(.+)$','tokens','once');
 if isempty(system)
     [H,rows]=systemeDepuisEquation(tokens{1},info,w);
 elseif strcmp(system{1},'s')
-    response=reponseFrequentielle(strjoin([{['H(s)=' system{2}]} ...
-        strcat('param=',info.parameters) optionsRdC(info)],';'),'Laplace',false);
-    assert(response.status==1,'Préciser une région de convergence de H(s) qui contient l’axe imaginaire.');
-    H=response.response;
-    rows=response.rows;
+    s=sym('s');
+    transfer=expressionSpectrale(system{2},s,info.parameters,'s');
+    H=simplifyFraction(subs(transfer,s,sym(1i)*w));
+    rows=etapeCalcul('Évaluation sur l’axe fréquentiel',{'s=j\omega'}, ...
+        {['H(s)=' latexCalcul(transfer)]},{['H(\omega)=' latexCalcul(H)]});
 else
     H=expressionSpectrale(system{2},w,info.parameters);
     rows={{'title','Réponse fréquentielle donnée'},{'eq',['H(\omega)=' latexCalcul(H)]}};
 end
 assert(isscalar(H) && isempty(findSymType(H,'dirac')), ...
     'Le filtre doit être une réponse fréquentielle ordinaire.');
+if numel(tokens)==1
+    formula=['H(\omega)=' latexCalcul(H)];
+    S=struct('rows',{rows},'answers',{{formula}},'copy',['H(omega)=' char(H)], ...
+        'plots',{{}},'response',H,'transfer',H,'input',sym([]),'lines',[],'status',1);
+    if draw
+        try
+            S.plots={spectre(grille(info,20),w,H,[],'Système |H|',info.plotValues)};
+        catch err
+            S.rows{end+1}={'text',['Graphiques : ' err.message]};
+        end
+    end
+    return
+end
 entry=regexp(tokens{2},'^(X\((?:omega|w)\)|x\(t\))\s*=\s*(.+)$','tokens','once');
 assert(~isempty(entry),'Identifier l’entrée par X(omega)= ou x(t)=.');
 if startsWith(entry{1},'X')
@@ -55,17 +69,11 @@ S=struct('rows',{rows},'answers',{{formula}},'copy',['Y(omega)=' char(Y)], ...
     'plots',{{}},'response',Y,'transfer',H,'input',X,'lines',outputLines,'status',1);
 if draw
     try
-        a=-20; b=20;
-        if ~isempty(info.plotRange)
-            limits=str2double(strsplit(info.plotRange,','));
-            assert(numel(limits)==2 && all(isfinite(limits)) && limits(1)<limits(2), ...
-                'Indiquer un intervalle de tracé croissant.');
-            a=limits(1); b=limits(2);
-        elseif ~isempty(lines) && isempty(symvar(lines(:,1)))
+        extent=20;
+        if isempty(info.plotRange) && ~isempty(lines) && isempty(symvar(lines(:,1)))
             extent=max([20;1.2*abs(double(lines(:,1)))]);
-            a=-extent; b=extent;
         end
-        grid=linspace(a,b,1600);
+        grid=grille(info,extent);
         S.plots={spectre(grid,w,ordinary,lines,'Entrée |X|',info.plotValues), ...
             spectre(grid,w,H,[],'Système |H|',info.plotValues), ...
             spectre(grid,w,Yordinary,outputLines,'Sortie |Y|',info.plotValues)};
@@ -75,15 +83,51 @@ if draw
 end
 end
 
-function options=optionsRdC(info)
-options=strcat('condition=',info.conditions);
-if ~isempty(info.support), options{end+1}=['support=' info.support]; end
-if ~isempty(info.low), options{end+1}=['rocMin=' info.low]; end
-if ~isempty(info.high), options{end+1}=['rocMax=' info.high]; end
+function grid=grille(info,extent)
+limits=[-extent extent];
+if ~isempty(info.plotRange)
+    limits=str2double(strsplit(info.plotRange,','));
+    assert(numel(limits)==2 && all(isfinite(limits)) && limits(1)<limits(2), ...
+        'Indiquer un intervalle de tracé croissant.');
+end
+grid=linspace(limits(1),limits(2),1600);
+end
+
+function restore=appliquerConditions(info,w)
+restore=[];
+if isempty(info.conditions), return; end
+conditions=sym([]);
+for k=1:numel(info.conditions)
+    assert(~isempty(regexp(info.conditions{k},'<=|>=|==|~=|<|>','once')), ...
+        'Saisir une relation sur les paramètres, par exemple a>0.');
+    condition=expressionSpectrale(info.conditions{k},w,info.parameters);
+    assert(isscalar(condition) && ~any(has(condition,[w sym('t') sym('s')])), ...
+        'Les conditions doivent porter sur les paramètres.');
+    conditions(end+1)=condition;
+end
+v=symvar(conditions);
+old=assumptions(v);
+restore=onCleanup(@() restaurer(v,old));
+for condition=conditions
+    assert(~isAlways(~condition,'Unknown','false'),'Conditions sur les paramètres incompatibles.');
+    if ~isempty(symvar(condition)), assumeAlso(condition); end
+end
+end
+
+function restaurer(v,old)
+for parameter=v, assume(parameter,'clear'); end
+if ~isempty(old), assumeAlso(old); end
 end
 
 function [H,rows]=systemeDepuisEquation(text,info,w)
 s=sym('s'); t=sym('t'); xs=sym('entreeLTI'); ys=sym('sortieLTI');
+[first,last,tokens]=regexp(text,'\<diff\s*\(\s*([xy])\s*\(\s*t\s*\)\s*,\s*t\s*(?:,\s*\d+\s*)?\)','start','end','tokens');
+for k=numel(first):-1:1
+    argument=regexp(text(first(k):last(k)),',\s*(\d+)\s*\)$','tokens','once');
+    order=1;
+    if ~isempty(argument), order=str2double(argument{1}); end
+    text=[text(1:first(k)-1) tokens{k}{1} repmat(char(39),1,order) '(t)' text(last(k)+1:end)];
+end
 sides=strsplit(text,'=');
 assert(numel(sides)==2,'Indiquer H(omega)=… ou une EDO LTI écrite avec x(t) et y(t).');
 expr=['(' sides{1} ')-(' sides{2} ')'];
@@ -102,15 +146,12 @@ assert(isscalar(B) && isAlways(B==0,'Unknown','false') && ~any(has(A,t),'all') &
     ~isequal(A(1),sym(0)),'Utiliser une EDO homogène en x et y, linéaire et à coefficients constants.');
 % Les coefficients de l'opérateur doivent être polynomiaux en s.
 assert(all(isfinite(double(polynomialDegree(A,s)))),'Coefficients d’EDO invalides.');
-Hs=simplifyFraction(-A(2)/A(1));
-response=reponseFrequentielle(strjoin([{['H(s)=' char(Hs)]} optionsRdC(info)],';'),'Laplace',false);
-assert(response.status==1,'Préciser une réalisation de l’EDO dont la RdC contient l’axe imaginaire.');
-H=response.response;
+frequencyCoefficients=subs(A,s,sym(1i)*w);
+H=simplifyFraction(-frequencyCoefficients(2)/frequencyCoefficients(1));
 rows=etapeCalcul('De l’EDO à la réponse fréquentielle', ...
     {'\mathcal{F}\{y^{(k)}(t)\}=(j\omega)^kY(\omega)'}, ...
-    {[latexCalcul(subs(A(1),s,sym(1i)*w)) 'Y(\omega)=' latexCalcul(subs(-A(2),s,sym(1i)*w)) 'X(\omega)']}, ...
+    {[latexCalcul(frequencyCoefficients(1)) 'Y(\omega)=' latexCalcul(-frequencyCoefficients(2)) 'X(\omega)']}, ...
     {['H(\omega)=Y(\omega)/X(\omega)=' latexCalcul(H)]});
-rows=[rows response.rows(3:min(6,numel(response.rows)))];
 end
 
 function [X,rows]=transformerEntree(text,w,parameters)

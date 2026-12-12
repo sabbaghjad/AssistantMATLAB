@@ -237,7 +237,7 @@ assert(vrai(bounds(1)<bounds(2)),'Préciser les conditions nécessaires à une R
 X=simplifyFraction(prod(factors));
 product=strjoin(arrayfun(@(f) ['\left(' latexCalcul(f) '\right)'],factors,'UniformOutput',false),'');
 rows=[rows etapeLaplace('convolution',{}, ...
-    {[name '(s)=' product '=' latexCalcul(X)],['R_0=\bigcap_k R_k,\quad ' etiquetteRegion(bounds)]})];
+    {[name '(s)=' product '=' latexCalcul(X)],['R_0=\bigcap_k R_k,\quad ' etiquetteRegionLaplace(bounds)]})];
 side='';
 if all(strcmp(sides,'causal')), side='causal'; end
 if all(strcmp(sides,'anticausal')), side='anticausal'; end
@@ -318,7 +318,7 @@ realPoles=real(RY.poles);
 for k=1:numel(hChoice)
     h=hBounds(hChoice(k),:); x=xBounds(xChoice(k),:);
     start=[max(h(1),x(1)),min(h(2),x(2))];
-    rows{end+1}={'eq',['R_H\quad ' etiquetteRegion(h) ',\qquad R_X\quad ' etiquetteRegion(x)]};
+    rows{end+1}={'eq',['R_H\quad ' etiquetteRegionLaplace(h) ',\qquad R_X\quad ' etiquetteRegionLaplace(x)]};
     if vrai(start(1)>=start(2))
         skipped=true;
         rows{end+1}={'text','Cette RdC du système ne chevauche pas celle de l’entrée.'};
@@ -331,11 +331,11 @@ for k=1:numel(hChoice)
     assert(all(belongsLow | belongsHigh), ...
         'Préciser l’ordre des pôles et des bornes de la RdC du produit.');
     b=[max([-sym(inf) realPoles(belongsLow)]),min([sym(inf) realPoles(belongsHigh)])];
-    rows{end+1}={'eq',['R_0\quad ' etiquetteRegion(start)]};
+    rows{end+1}={'eq',['R_0\quad ' etiquetteRegionLaplace(start)]};
     if ~all(isAlways(b==start,'Unknown','false'))
         rows{end+1}={'text','Après simplification du produit, la RdC s’étend jusqu’aux pôles restants.'};
     end
-    rows{end+1}={'eq',['R_Y\quad ' etiquetteRegion(b)]};
+    rows{end+1}={'eq',['R_Y\quad ' etiquetteRegionLaplace(b)]};
     if isempty(bounds) || ~any(all(isAlways(bounds==b,'Unknown','false'),2))
         bounds(end+1,:)=b; %#ok<AGROW>
     end
@@ -397,7 +397,7 @@ end
 function [B,judgment]=decrireRegion(bounds,R,x,side)
 lo=bounds(1); hi=bounds(2);
 left=isequal(lo,-sym(inf)); right=isequal(hi,sym(inf));
-[label,selector,low,high]=etiquetteRegion(bounds);
+[label,selector,low,high]=etiquetteRegionLaplace(bounds);
 causality='indéterminée';
 if ~isempty(side), causality=side;
 elseif ~left && right, causality='causal';
@@ -434,37 +434,6 @@ else
     status='\mathrm{Instable\ BIBO}\quad j\mathbb{R}\not\subset\mathrm{RdC}';
 end
 judgment={cause,status};
-end
-
-function [label,selector,low,high]=etiquetteRegion(bounds)
-lo=bounds(1); hi=bounds(2);
-left=isequal(lo,-sym(inf)); right=isequal(hi,sym(inf));
-sigma='\Re(s)';
-[low,lowRounded]=borneAffichee(lo); [high,highRounded]=borneAffichee(hi);
-if ~isempty(symvar(bounds)) || (all(isfinite(double(bounds))) && abs(diff(double(bounds)))<1e-4)
-    low=latex(lo); high=latex(hi); lowRounded=false; highRounded=false;
-end
-if left && right
-    label='\forall s'; selector='Tout le plan s';
-elseif left
-    label=[sigma '<' high]; selector=['Re(s) < ' char(hi)];
-elseif right
-    label=[sigma '>' low]; selector=['Re(s) > ' char(lo)];
-else
-    label=[low '<' sigma '<' high];
-    selector=[char(lo) ' < Re(s) < ' char(hi)];
-end
-if lowRounded || highRounded
-    label=[label '\quad(\mathrm{bornes\ arrondies})'];
-end
-end
-
-function [label,rounded]=borneAffichee(value)
-if ~isempty(symvar(value)) || abs(double(value))<0.00005
-    label=latex(value); rounded=false;
-else
-    [label,rounded]=latexCalcul(value);
-end
 end
 
 function [answers,rows]=rapportRacines(R,X,s,N,D)

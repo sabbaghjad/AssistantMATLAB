@@ -9,7 +9,6 @@ raw=regexprep(raw,'(?<!\w)(w|ω)(?!\w)','omega');
 if isempty(raw) || contains(raw,';')
     error('Saisir un spectre X(omega) et écrire les valeurs directement dans la formule.');
 end
-[raw,filterSteps,filterComment]=filtrerSpectreEchantillonne(raw,parameters);
 parts={}; level=0; start=1;
 for k=1:numel(raw)
     ch=raw(k);
@@ -25,7 +24,7 @@ if level~=0, error('Vérifier les parenthèses du spectre.'); end
 parts{end+1}=raw(start:end);
 data=struct('t',[],'x',[],'w',[],'X',[],'spectralImpulses',zeros(0,2), ...
     'temporalImpulses',zeros(0,2),'canPlot',false);
-rows=filterSteps; pieces=cell(size(parts)); copyPieces=pieces;
+rows={}; filterComments={}; pieces=cell(size(parts)); copyPieces=pieces;
 if numel(parts)>1
     rows=[rows etapeCalcul('Linéarité',{paireFourier('Linéarité')},{}, ...
         {'x(t)=\sum_k x_k(t)'})];
@@ -34,6 +33,11 @@ x=sym(0); X=sym(0); timeNodes=sym(zeros(0,2)); freqNodes=timeNodes;
 spectralEdges=sym([]);
 for k=1:numel(parts)
     input=parts{k};
+    if contains(input,'repliques')
+        [input,filterSteps,filterComment]=filtrerSpectreEchantillonne(input,parameters);
+        rows=[rows filterSteps];
+        if ~isempty(filterComment), filterComments{end+1}=filterComment; end
+    end
     phase=regexp(input,'^(.*)\*exp\((.*)\)$','tokens','once');
     delay=sym(0);
     if ~isempty(phase) && contains(phase{1},'sinc(')
@@ -200,7 +204,7 @@ end
 formula=['x(t)=' strrep(strjoin(pieces,'+'),'+-','-')];
 copyText=['x(t)=' strrep(strjoin(copyPieces,'+'),'+-','-')];
 if numel(parts)>1, rows=[rows etapeCalcul('Somme',{},{},{formula})]; end
-if ~isempty(filterComment), rows{end+1}={'text',filterComment}; end
+for k=1:numel(filterComments), rows{end+1}={'text',filterComments{k}}; end
 if nargout>4
     samplePlot=@() tracerInverse(data,x,X,t,w,spectralEdges,timeNodes,freqNodes);
 end

@@ -3,30 +3,45 @@ function [filtered,steps,comment]=filtrerSpectreEchantillonne(raw,parameters)
 filtered=raw;
 steps={};
 comment='';
-tokens=regexp(raw,'^repliques(?:Spectre)?\((.*),([^,]+)\)\*(.+)$','tokens','once');
-if isempty(tokens)
-    if startsWith(raw,'repliques')
-        error('Multiplie le spectre copié par le filtre, par exemple *rect(omega,omegae).');
+if ~contains(raw,'repliques'), return; end
+raw=sansParentheses(raw);
+if startsWith(raw,'+'), raw=raw(2:end); end
+if startsWith(raw,'-'), raw=['-1*' raw(2:end)]; end
+factors=facteursProduit(raw);
+replica={}; pass=[]; gains={};
+for k=1:numel(factors)
+    factor=factors{k};
+    token=regexp(factor,'^repliques(?:Spectre)?\((.*),([^,]+)\)$','tokens','once');
+    window=regexp(factor,'^rect(?:angle)?\(omega,(?<width>.+)\)$','names','once');
+    if ~isempty(token)
+        assert(isempty(replica),'Utiliser un seul spectre échantillonné dans chaque produit.');
+        replica=token;
+    elseif ~isempty(window)
+        assert(isempty(pass),'Utiliser une seule fenêtre rectangulaire dans chaque produit.');
+        pass=window;
+    else
+        gains{end+1}=factor;
     end
-    return
 end
+assert(~isempty(replica) && ~isempty(pass), ...
+    'Multiplier le spectre copié par un filtre, par exemple *rect(omega,omegae).');
 
 w=sym('omega','real');
-base=regexp(tokens{1},'^(?<prefix>.*)trian(?:gle)?\(omega,(?<width>.+)\)$','names','once');
-filter=regexprep(tokens{3},'^\((.*)\)$','$1');
-pass=regexp(filter,'^(?<prefix>.*)rect(?:angle)?\(omega,(?<width>.+)\)$','names','once');
-if isempty(base) || isempty(pass)
+base=regexp(replica{1},'^(?<prefix>.*)trian(?:gle)?\(omega,(?<width>.+)\)$','names','once');
+if isempty(base)
     error('La restitution prise en charge utilise les répliques d’un triangle centré et un filtre rectangulaire centré.');
 end
 amplitude=sym(1); gain=sym(1);
 if ~isempty(base.prefix), amplitude=readGain(base.prefix,w,parameters); end
-if ~isempty(pass.prefix), gain=readGain(pass.prefix,w,parameters); end
+for k=1:numel(gains)
+    gain=gain*expressionSpectrale(gains{k},w,parameters);
+end
 width=expressionSpectrale(base.width,w,parameters);
 cutoff=expressionSpectrale(pass.width,w,parameters);
 if has([amplitude gain width cutoff],w)
     error('Les amplitudes et les largeurs doivent être indépendantes de omega.');
 end
-rate=expressionSpectrale(tokens{2},w,parameters);
+rate=expressionSpectrale(replica{2},w,parameters);
 if ismember(char(rate),{'we','omegae'}) || isequal(simplify(rate-2*sym(pi)/sym('Te')),sym(0))
     if any(has(cutoff,[sym('we') sym('omegae')]))
         error('Indique une pulsation d’échantillonnage, par exemple remplace we par 4*omega0 dans la copie.');
@@ -63,6 +78,34 @@ steps=etapeCalcul('Convolution',{paireFourier('Convolution')}, ...
     {'X_r(\omega)=X_e(\omega)H(\omega)', ...
      ['H(\omega)=' latexCalcul(gain) '\Pi_{' latexCalcul(cutoff) '}(\omega)'], ...
      ['X_r(\omega)=' latexCalcul(coefficient) '\,' shapeLatex '_{' latexCalcul(resultWidth) '}(\omega)']});
+end
+
+function factors=facteursProduit(expression)
+expression=sansParentheses(expression);
+depth=cumsum((expression=='(')-(expression==')'));
+signs=find(depth==0 & ismember(expression,'+-'));
+signs=signs(signs>1);
+if any(~ismember(expression(signs-1),'*/^+-'))
+    factors={expression};
+    return
+end
+edges=[0 find(depth==0 & expression=='*') numel(expression)+1];
+if numel(edges)==2
+    factors={expression};
+    return
+end
+factors={};
+for k=1:numel(edges)-1
+    factors=[factors facteursProduit(expression(edges(k)+1:edges(k+1)-1))]; %#ok<AGROW>
+end
+end
+
+function value=sansParentheses(value)
+while startsWith(value,'(') && endsWith(value,')')
+    depth=cumsum((value=='(')-(value==')'));
+    if find(depth==0,1)~=numel(value), return; end
+    value=value(2:end-1);
+end
 end
 
 function value=readGain(prefix,w,parameters)

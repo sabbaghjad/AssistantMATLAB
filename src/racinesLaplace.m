@@ -1,11 +1,17 @@
-function [R,zeroMultiplicity]=racinesLaplace(X,s,entire)
+function [R,zeroMultiplicity]=racinesLaplace(X,s,entire,polesOnly)
 % Calculer les racines isolées et les familles dues à une exponentielle.
+if nargin<4, polesOnly=false; end
 [N,D]=numden(X);
 R=struct('poles',sym([]),'zeros',sym([]),'multiplicity',[], ...
     'polesKnown',true,'zerosKnown',true,'rational',false,'improper',false, ...
     'family',sym([]),'excluded',sym([]),'infiniteZeros',0);
 dN=degre(N,s); dD=degre(D,s);
 R.rational=isfinite(dN) && isfinite(dD);
+if polesOnly && ~R.rational
+    zeroMultiplicity=[];
+    R.polesKnown=false;
+    return
+end
 [reducedN,changedN]=retirerExponentielle(N,s);
 [reducedD,changedD]=retirerExponentielle(D,s);
 N=reducedN; D=reducedD;
@@ -13,6 +19,7 @@ if changedN, dN=degre(N,s); end
 if changedD, dD=degre(D,s); end
 if R.rational
     R.improper=dN>dD;
+    if polesOnly, R.strictlyProper=dN<dD || isequal(N,sym(0)); end
     if ~isequal(N,sym(0)), R.infiniteZeros=max(0,dD-dN); end
 end
 if isfinite(dD)
@@ -20,7 +27,9 @@ if isfinite(dD)
 elseif ~entire
     R.polesKnown=false;
 end
-if isfinite(dN)
+if polesOnly
+    zeroMultiplicity=[];
+elseif isfinite(dN)
     [R.zeros,zeroMultiplicity]=racinesPolynomiales(N,s,dN);
 else
     zeroMultiplicity=[];

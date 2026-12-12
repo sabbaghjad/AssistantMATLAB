@@ -150,7 +150,7 @@ end
                 case 'sin'
                     F=sym(pi)/j*(exp(j*b)*dirac(w-a)-exp(-j*b)*dirac(w+a)); rule='Sinus';
                 case 'exp'
-                    assert(isAlways(real(a)==0),'Une exponentielle réelle nécessite un support ou un amortissement admissible.');
+                    assert(isAlways(real(a)==0,'Unknown','false'),'Une exponentielle réelle nécessite un support ou un amortissement admissible.');
                     F=2*sym(pi)*exp(b)*dirac(w-a/j); rule='Exponentielle complexe';
                 case 'dirac'
                     if ~isempty(symvar(a)), conditions{end+1}=[latexCalcul(a) '\ne0']; end

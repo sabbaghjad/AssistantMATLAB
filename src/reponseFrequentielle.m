@@ -1,8 +1,9 @@
-function S=reponseFrequentielle(input,notion,draw,notch,geometry,knownRoots)
+function S=reponseFrequentielle(input,notion,draw,notch,geometry,knownRoots,concise)
 % Réponse fréquentielle dans les conventions du cours.
 if nargin<4, notch=false; end
 if nargin<5, geometry=false; end
 if nargin<6, knownRoots={}; end
+if nargin<7, concise=false; end
 [raw,info,points,Fe,formal,f0,G]=lireSaisie(input,notion,notch);
 w=sym('omega','real'); j=sym(1i);
 if strcmp(notion,'Fourier')
@@ -121,6 +122,7 @@ if discrete && ~compact
             ',\quad p_i=' listeRacines(R.poles,R.multiplicity)]};
     end
 end
+pointStart=numel(S.rows)+1;
 if ~isempty(points)
     if discrete
         assert(all(isAlways(abs(conversion*points)<=sym(pi),'Unknown','false')), ...
@@ -191,14 +193,17 @@ if ~isempty(points)
             ',\quad |H|=' latexCalcul(abs(value)) dbText angleText]};
     end
 end
-if ~discrete
+if concise, S.pointRows=S.rows(pointStart:end); end
+if ~discrete && (draw || ~concise)
     [breaks,slopes,gain,originSlope]=donneesBode(H,R,zeroMultiplicity,v);
-    S.rows=[S.rows etapeCalcul('Diagramme de Bode', ...
-        {'G_{\rm dB}=20\log_{10}|H(j\omega)|','\varphi=\arg H(j\omega)'},{}, ...
-        {['\mathrm{Pente\ initiale}=' latexCalcul(originSlope) '\;\mathrm{dB/d\acute ecade}']})];
-    for k=1:numel(breaks)
-        S.rows{end+1}={'eq',['\omega_b=' latexCalcul(breaks(k)) ...
-            ',\quad\Delta\mathrm{pente}=' latexCalcul(slopes(k)) '\;\mathrm{dB/d\acute ecade}']};
+    if ~concise
+        S.rows=[S.rows etapeCalcul('Diagramme de Bode', ...
+            {'G_{\rm dB}=20\log_{10}|H(j\omega)|','\varphi=\arg H(j\omega)'},{}, ...
+            {['\mathrm{Pente\ initiale}=' latexCalcul(originSlope) '\;\mathrm{dB/d\acute ecade}']})];
+        for k=1:numel(breaks)
+            S.rows{end+1}={'eq',['\omega_b=' latexCalcul(breaks(k)) ...
+                ',\quad\Delta\mathrm{pente}=' latexCalcul(slopes(k)) '\;\mathrm{dB/d\acute ecade}']};
+        end
     end
 end
 if ~draw, return; end
@@ -266,6 +271,7 @@ try
     end
 catch err
     S.rows{end+1}={'text',['Graphiques : ' err.message]};
+    if concise, S.plotError=err.message; end
 end
 end
 

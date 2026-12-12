@@ -20,30 +20,19 @@ if ~isempty(opt.condition)
     restore=onCleanup(@() restaurer(variables,original));
     assumeAlso(condition);
 end
-P=lireListe(opt.poles); Z=lireListe(opt.zeros);
-G=sym('G'); if ~isempty(opt.gain), G=expressionRationnelleZ(opt.gain); end
-assert(isscalar(G) && ~any(has(G,[z sym('n') sym('q')])),'Le gain doit être scalaire et indépendant de z.');
-if isempty(symvar(G)), assert(isfinite(double(G)),'Le gain doit être fini.'); end
-assert(isempty([P Z]) || ~any(has([P Z],[z sym('n') sym('q')]),'all'),'Les racines doivent être indépendantes de z.');
+[P,Z,G,count,originalP,originalZ]=racinesSaisies(opt.poles,opt.zeros,opt.gain,[z sym('n') sym('q')]);
 selected=strsplit(opt.resultats,',');
 if isempty(opt.resultats), selected={'analyse'}; end
 assert(all(ismember(selected,{'analyse','transfert','carte','frequence','impulsion','difference'})),'Résultat inconnu.');
 wants=@(key) ismember(key,selected);
-N=G*prod([sym(1) z-Z]); D=prod([sym(1) z-P]);
+N=G*prod([sym(1) z-originalZ]); D=prod([sym(1) z-originalP]);
 S=struct('rows',{{}},'answers',{{}},'copy','','branches',[],'plots',{{}},'maps',false,'mapRequested',wants('carte'),'n',-12:22,'sequenceName','h[n]','H',sym(0));
 add('title','Construction depuis les pôles et zéros');
 if ~isAlways(G~=0,'Unknown','false') && ~isAlways(G==0,'Unknown','false'), add('text','Gain libre, supposé non nul pour la classification.'); end
 if ~isempty(opt.condition), add('eq',latexCalcul(condition)); end
 if wants('transfert'), add('eq',['H(z)=\frac{' latex(N) '}{' latex(D) '}']); end
-% Annulations exactes, une occurrence à la fois.
-count=0;
-for k=numel(P):-1:1
-    if isempty(Z), break; end
-    j=find(isAlways(Z==P(k),'Unknown','false'),1);
-    if ~isempty(j), P(k)=[]; Z(j)=[]; count=count+1; end
-end
 if count>0, add('text',sprintf('%d annulation(s) exacte(s) de pôle et zéro.',count)); end
-if isAlways(G==0,'Unknown','false'), P=reshape(sym([]),1,0); Z=P; add('text','Gain nul : transfert nul, aucun pôle et tous les points finis sont des zéros.'); end
+if isAlways(G==0,'Unknown','false'), add('text','Gain nul : transfert nul, aucun pôle et tous les points finis sont des zéros.'); end
 H=simplifyFraction(G*prod([sym(1) z-Z])/prod([sym(1) z-P])); S.H=H;
 S.copy=['H(z)=' char(H)];
 if wants('transfert')
@@ -134,7 +123,7 @@ if wants('frequence')
         args={S.copy,['rocMin=' char(B.limits(1))],['rocMax=' char(B.limits(2))]};
         if ~isempty(opt.Fe), args{end+1}=['Fe=' opt.Fe]; end
         if ~isempty(opt.points), args{end+1}=['points=' opt.points]; end
-        [rp,mp]=groupes(P); [rz,mz]=groupes(Z);
+        [rp,mp]=multiplicitesRacines(P); [rz,mz]=multiplicitesRacines(Z);
         R=struct('poles',rp,'zeros',rz,'multiplicity',mp,'rational',true,'improper',~infty);
         F=reponseFrequentielle(strjoin(args,';'),'Z',draw,false,true,{R,mz,H});
         S.frequency=F;
@@ -184,26 +173,10 @@ end
 if isempty(S.answers), S.answers={'\text{Diagramme des pôles, zéros et RdC}'}; end
     function add(kind,content), S.rows{end+1}={kind,content}; end
 end
-function V=lireListe(raw)
-V=reshape(sym([]),1,0); if isempty(raw), return; end
-for item=strsplit(raw,',')
-    x=expressionRationnelleZ(strtrim(item{1}));
-    assert(isscalar(x),'Chaque coordonnée doit être scalaire.');
-    if isempty(symvar(x)), assert(isfinite(double(x)),'Coordonnée non finie.'); end
-    V(end+1)=x;
-end
-end
 function yes=match(raw,bound)
 yes=isempty(raw) || isAlways(expressionRationnelleZ(raw)==bound,'Unknown','false');
 end
 
-function [r,m]=groupes(V)
-r=reshape(sym([]),1,0); m=[];
-for v=V
-    j=[]; if ~isempty(r), j=find(isAlways(r==v,'Unknown','false'),1); end
-    if isempty(j), r(end+1)=v; m(end+1)=1; else, m(j)=m(j)+1; end
-end
-end
 function [t,copy]=suitePolynome(poly,z,signal,shift)
 [c,p]=coeffs(poly,z); terms=cell(1,numel(c)); plain=terms;
 for k=1:numel(c)
